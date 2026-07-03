@@ -2,7 +2,7 @@
 
 [![Build Status](https://img.shields.io/badge/Android-100%25%20Build%20Successful-brightgreen.svg?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Platform](https://img.shields.io/badge/Compose-v2026.05.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com)
-[![Release Version](https://img.shields.io/badge/Release-v2.5.9-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
+[![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 **LavaLamp** is a premium, state-of-the-art viscous fluid physics simulation library designed exclusively for **Jetpack Compose**. It brings beautiful organic fluid metaballs, 3D AGSL refraction shaders, physical obstacle deflection, liquid image warp with spring-based restoration, an audio-reactive visualizer engine, floating micro-particles, and tactile physical feedback to Android with high-performance GPU processing.
@@ -58,7 +58,7 @@ Invert gravity to simulate Wax Rain, or disable it entirely for a calm Zero-Grav
 
 ## 📦 Installation & Versioning
 
-You can integrate this library directly into any Android application using **JitPack** and the GitHub release tag **`2.5.8`**.
+You can integrate this library directly into any Android application using **JitPack** and the GitHub release tag **`2.6.0`**.
 
 ### 1. Register JitPack Repository
 Add the JitPack maven repository to your root project's `settings.gradle.kts` file:
@@ -79,7 +79,7 @@ Add the dependency to your app's `build.gradle.kts` file:
 
 ```kotlin
 dependencies {
-    implementation("com.github.amjad-awad-allah:LavaLampCompose:2.5.8")
+    implementation("com.github.amjad-awad-allah:LavaLampCompose:2.6.0")
 }
 ```
 
@@ -276,6 +276,10 @@ fun InteractiveImageWarp(imageBitmap: ImageBitmap) {
 | `audioFrequencyBands` | `List<Float>` | `emptyList()` | Live sound frequency bands (e.g. Bass, Mids, Highs) to scale specific blobs. |
 | `enableParticles` | `Boolean` | `false` | Enable or disable the floating micro-particles system. |
 | `particleCount` | `Int` | `80` | Total density count of glowing neon particles to render. |
+| `enableColorMixing` | `Boolean` | `false` | Enable or disable physical color mixing on blob overlap. |
+| `colorMixingRate` | `Float` | `0.5f` | Speed/mix rate of colors blending on blob overlap. |
+| `targetFps` | `Int` | `60` | Target frame rate limit for physics and rendering. Lower to 30 for background displays to save battery. |
+| `reducedMotion` | `Boolean` | `false` | Disable rapid size breathing, shaking, and slow down physics for accessibility. |
 
 ---
 
@@ -320,6 +324,15 @@ If you are using R8/Proguard, add the following line to keep Skia/Compose drawin
 ---
 
 ## 📅 Changelog
+
+### [v2.6.0] - 2026-07-04
+- **Framerate Limiting (`targetFps`)**: Added API parameter to limit frame rate (e.g. to 30 FPS) to drastically reduce battery and GPU/CPU consumption, especially on 120Hz screens.
+- **Accessibility Reduced Motion (`reducedMotion`)**: Added API parameter to disable rapid movements, pulsing scale breathing, and shake-splitting for users with motion sensitivity.
+- **Zero-Recomposition Drag**: Replaced Compose state touch tracking with `LavaTouchHolder` volatile references, eliminating 100% of recomposition overhead during interactive drags.
+- **RenderEffect Shader Optimization**: Decoupled uniform updates from the `RenderEffect` chain rebuilds, updating refraction strength and specular properties directly on the GPU shader.
+- **Draw Allocation & GC Optimizations**: Cached Cap/Base gradients and individual blob radial gradient brushes (relying on translation/scale canvas transforms), cutting color/brush objects instantiation during draw phases.
+- **Memory Safety & Loop Speed**: Defer-registered all list additions/removals and updated both physics and drawing loops to index-based iteration, eliminating per-frame Iterator and `toList()` allocations.
+- **SPH Particle Pruning**: Applied squared-distance boundary check in particle physics interaction loops, avoiding 800+ complex square root (`hypot`) calls per frame.
 
 ### [v2.5.9] - 2026-06-17
 - **Performance & Allocation Optimization**: Cached metaball render effect chains, glass path assets, and metallic gradients to prevent garbage collection frame drops.

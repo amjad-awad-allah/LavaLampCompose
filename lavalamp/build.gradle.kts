@@ -8,7 +8,7 @@ plugins {
 // Library Artifact Metadata for JitPack/Maven Central Publishing
 val libraryGroupId = "com.github.amjad-awad-allah"
 val libraryArtifactId = "LavaLampCompose"
-val libraryVersion = "2.5.8"
+val libraryVersion = "2.6.0"
 
 android {
     namespace = "com.example.lavalamp"
