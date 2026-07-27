@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.isActive
 import kotlin.math.cos
@@ -469,7 +468,6 @@ fun LavaLamp(
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var isLifecycleResumed by remember { mutableStateOf(true) }
 
     val currentObstacles by rememberUpdatedState(obstacles)
 
@@ -478,17 +476,6 @@ fun LavaLamp(
             android.graphics.RuntimeShader(AGSL_SHADER)
         } else {
             null
-        }
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            // Skip physics and rendering when the app is in background or paused
-            isLifecycleResumed = event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_CREATE || event == Lifecycle.Event.ON_START
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 
@@ -548,17 +535,18 @@ fun LavaLamp(
     val resolvedBgColor = if (background == LavaBackground.Transparent) Color.Transparent else style.backgroundColor
 
     // 1. Gyroscope/Sensor gravity and shake listener.
-    // Lifecycle-safe: registered only when sensorReactive is true; the listener writes to a
-    // plain holder (no Compose state) to avoid recompositions on every sensor tick (~50Hz).
-    DisposableEffect(sensorReactive, isLifecycleResumed) {
-        if (!sensorReactive || !isLifecycleResumed) {
+    // Lifecycle-safe: registered only when sensorReactive is true and needed by current mode;
+    // the listener writes to a plain holder (no Compose state) to avoid recompositions on every sensor tick (~50Hz).
+    val shouldRegisterSensor = sensorReactive && (fluidImage == null || enableTiltDeformation)
+    LaunchedEffect(shouldRegisterSensor, lifecycleOwner) {
+        if (!shouldRegisterSensor) {
             sensorHolder.tiltX = 0f
             sensorHolder.tiltY = 0f
             sensorHolder.shakeTriggered = false
-            return@DisposableEffect onDispose {}
+            return@LaunchedEffect
         }
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return@LaunchedEffect
         val listener = object : SensorEventListener {
             var lastX = 0f
             var lastY = 0f
@@ -605,12 +593,16 @@ fun LavaLamp(
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
         // SENSOR_DELAY_UI (~60ms) is sufficient for tilt; saves significant battery vs SENSOR_DELAY_GAME.
-        sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
-        onDispose {
-            sensorManager.unregisterListener(listener)
-            sensorHolder.tiltX = 0f
-            sensorHolder.tiltY = 0f
-            sensorHolder.shakeTriggered = false
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                sensorManager.unregisterListener(listener)
+                sensorHolder.tiltX = 0f
+                sensorHolder.tiltY = 0f
+                sensorHolder.shakeTriggered = false
+            }
         }
     }
 
@@ -689,6 +681,10 @@ fun LavaLamp(
                 val targetFpsVal = currentTargetFps.coerceAtLeast(1)
                 val frameIntervalNanos = 1_000_000_000L / targetFpsVal
                 if (accumulatedTimeNanos < frameIntervalNanos) {
+                    val remainingMillis = (frameIntervalNanos - accumulatedTimeNanos) / 1_000_000L
+                    if (remainingMillis >= 3L) {
+                        kotlinx.coroutines.delay(remainingMillis - 1L)
+                    }
                     continue
                 }
                 
@@ -1693,7 +1689,14 @@ fun LavaLamp(
                         var radius = blob.baseRadius * blobScale * pulseFactor * audioScaleFactor * (1f + 0.12f * sin(drawTime * blob.scaleSpeed + blob.scalePhase))
 
                         if (blob.connectedBlobId != -1) {
-                            val sibling = blobs.find { it.id == blob.connectedBlobId }
+                            var sibling: LavaBlob? = null
+                            val bCount = blobs.size
+                            for (sIdx in 0 until bCount) {
+                                if (blobs[sIdx].id == blob.connectedBlobId) {
+                                    sibling = blobs[sIdx]
+                                    break
+                                }
+                            }
                             if (sibling != null) {
                                 val dx = sibling.x - blob.x
                                 val dy = sibling.y - blob.y
