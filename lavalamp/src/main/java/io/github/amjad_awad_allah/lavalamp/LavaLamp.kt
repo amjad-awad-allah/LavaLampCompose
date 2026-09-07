@@ -123,184 +123,8 @@ class LavaParticle(
     val speedPhase: Float = Random.nextFloat() * 2f * Math.PI.toFloat()
 )
 
-/**
- * Internal holder for non-Compose, high-frequency physics inputs.
- * Updates from sensor callbacks write here without triggering recomposition.
- */
-internal class LavaSensorHolder {
-    @Volatile var tiltX: Float = 0f
-    @Volatile var tiltY: Float = 0f
-    @Volatile var shakeTriggered: Boolean = false
-}
 
-internal class LavaTouchHolder {
-    @Volatile var touchX: Float = -1f
-    @Volatile var touchY: Float = -1f
-    @Volatile var isPressed: Boolean = false
-}
 
-// Reusable scratch arrays for HSV color blending; avoids per-pair allocations.
-private val hsvScratchA = ThreadLocal.withInitial { FloatArray(3) }
-private val hsvScratchB = ThreadLocal.withInitial { FloatArray(3) }
-
-/**
- * A lightweight, high-performance physical audio analysis helper for driving the Lava Lamp component.
- * It monitors the device microphone and splits the incoming sound frequencies into three primary bands:
- * Bass, Midrange, and Treble/Highs, returning smoothed intensities in [0..1] range.
- */
-class LavaAudioProcessor(private val context: Context) {
-    private var audioRecord: android.media.AudioRecord? = null
-    @Volatile private var isRecording = false
-    private var recordingThread: Thread? = null
-    
-    // Smooth frequency bands (Bass, Mids, Highs)
-    var bass = 0f
-        private set
-    var mids = 0f
-        private set
-    var highs = 0f
-        private set
-    
-    var overallAmplitude = 0f
-        private set
-    
-    // Callback for when spectrum bands are updated
-    var onSpectrumUpdated: ((bass: Float, mids: Float, highs: Float, overall: Float) -> Unit)? = null
-
-    private val sampleRate = 44100
-    private val channelConfig = android.media.AudioFormat.CHANNEL_IN_MONO
-    private val audioEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT
-    private val bufferSize = android.media.AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioEncoding).coerceAtLeast(1024)
-
-    // Low-pass state
-    private var lpBass = 0f
-    // Band-pass states
-    private var bpMidPrev = 0f
-    // High-pass state
-    private var hpTreblePrev = 0f
-    private var hpTreblePrevX = 0f
-
-    @Synchronized
-    fun start() {
-        if (isRecording) return
-        
-        // Double-check permission
-        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return
-        }
-
-        try {
-            audioRecord = android.media.AudioRecord(
-                android.media.MediaRecorder.AudioSource.MIC,
-                sampleRate,
-                channelConfig,
-                audioEncoding,
-                bufferSize
-            )
-        } catch (e: SecurityException) {
-            return
-        } catch (e: Exception) {
-            return
-        }
-
-        if (audioRecord?.state != android.media.AudioRecord.STATE_INITIALIZED) {
-            audioRecord = null
-            return
-        }
-
-        isRecording = true
-        audioRecord?.startRecording()
-
-        recordingThread = Thread({
-            // Lower thread priority to reduce contention with UI/render threads.
-            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}
-            val buffer = ShortArray(bufferSize)
-            while (isRecording && !Thread.currentThread().isInterrupted) {
-                val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
-                if (read > 0) {
-                    analyzeAudio(buffer, read)
-                }
-            }
-        }, "LavaAudioProcessor-Thread").apply {
-            isDaemon = true
-        }
-        recordingThread?.start()
-    }
-
-    @Synchronized
-    fun stop() {
-        isRecording = false
-        // Release audioRecord FIRST so that the blocking AudioRecord.read() call
-        // in the background thread returns immediately (native read unblocks on release).
-        // Then join the thread which now exits quickly.
-        try {
-            audioRecord?.stop()
-            audioRecord?.release()
-        } catch (e: Exception) {
-            // Ignore
-        }
-        audioRecord = null
-
-        try {
-            recordingThread?.interrupt()
-            recordingThread?.join(500)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
-        recordingThread = null
-    }
-
-    private fun analyzeAudio(buffer: ShortArray, readSize: Int) {
-        var totalBass = 0f
-        var totalMids = 0f
-        var totalHighs = 0f
-        var totalAbs = 0f
-
-        // Simple infinite impulse response (IIR) filtering for 3-band separation
-        // Bass Low-Pass Filter coefficient (~150Hz cutoff)
-        val alphaBass = 0.05f 
-        // Mids Band-Pass filter resonant poles (~1kHz center)
-        val alphaMidHigh = 0.35f
-        // Highs High-Pass Filter coefficient (~4kHz cutoff)
-        val alphaHigh = 0.45f
-
-        for (i in 0 until readSize) {
-            val sample = buffer[i].toFloat() / 32768f
-            val absSample = kotlin.math.abs(sample)
-            totalAbs += absSample
-
-            // 1. Bass filter (Low-pass)
-            lpBass = lpBass * (1f - alphaBass) + sample * alphaBass
-            totalBass += kotlin.math.abs(lpBass)
-
-            // 2. Mids filter (Band-pass estimated by subtracting lowpass and highpass)
-            val midRes = sample - lpBass
-            val bpMid = midRes * alphaMidHigh + bpMidPrev * (1f - alphaMidHigh)
-            bpMidPrev = bpMid
-            totalMids += kotlin.math.abs(bpMid)
-
-            // 3. Highs filter (High-pass approximation)
-            val hpTreble = alphaHigh * (hpTreblePrev + sample - hpTreblePrevX)
-            hpTreblePrev = hpTreble
-            hpTreblePrevX = sample
-            totalHighs += kotlin.math.abs(hpTreble)
-        }
-
-        val avgOverall = (totalAbs / readSize) * 6f // Amplification factor
-        val avgBass = (totalBass / readSize) * 12f
-        val avgMids = (totalMids / readSize) * 12f
-        val avgHighs = (totalHighs / readSize) * 15f
-
-        // Temporal Smoothing (exponential moving average) to prevent high-frequency jitter
-        val smoothing = 0.18f
-        bass = (bass * (1f - smoothing) + avgBass.coerceIn(0f, 1f) * smoothing)
-        mids = (mids * (1f - smoothing) + avgMids.coerceIn(0f, 1f) * smoothing)
-        highs = (highs * (1f - smoothing) + avgHighs.coerceIn(0f, 1f) * smoothing)
-        overallAmplitude = (overallAmplitude * (1f - smoothing) + avgOverall.coerceIn(0f, 1f) * smoothing)
-
-        onSpectrumUpdated?.invoke(bass, mids, highs, overallAmplitude)
-    }
-}
 
 /**
  * Defines the rendering mode for the lava lamp blobs (programmatic vector gradients vs custom PNG assets).
@@ -1356,18 +1180,7 @@ fun LavaLamp(
     // Uses ALPHA_8 (1 byte/pixel instead of 4) and a remembered Paint+BitmapShader so the
     // shader/paint are not reallocated on every draw.
     val noiseBitmap = remember(noiseOverlay) {
-        if (!noiseOverlay) null else {
-            val w = 128
-            val h = 128
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
-            val pixels = ByteArray(w * h)
-            val random = java.util.Random()
-            for (i in pixels.indices) {
-                pixels[i] = random.nextInt(15).toByte()
-            }
-            bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(pixels))
-            bitmap
-        }
+        if (!noiseOverlay) null else LavaRenderUtils.generateNoiseBitmap()
     }
 
     val noisePaint = remember(noiseBitmap) {
@@ -1397,29 +1210,7 @@ fun LavaLamp(
     }
 
     // 5. Interactivity touch detector
-    val pointerModifier = if (interactive) {
-        Modifier.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val down = awaitFirstDown()
-                    touchHolder.touchX = down.position.x
-                    touchHolder.touchY = down.position.y
-                    touchHolder.isPressed = true
-                    do {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull()
-                        if (change != null) {
-                            touchHolder.touchX = change.position.x
-                            touchHolder.touchY = change.position.y
-                        }
-                    } while (event.changes.any { it.pressed })
-                    touchHolder.isPressed = false
-                    touchHolder.touchX = -1f
-                    touchHolder.touchY = -1f
-                }
-            }
-        }
-    } else Modifier
+    val pointerModifier = Modifier.lavaTouchDetector(interactive, touchHolder)
 
     // Update AGSL shader uniforms dynamically when config values change, without recreating the chain.
     LaunchedEffect(runtimeShader, viscosity) {
@@ -1546,24 +1337,7 @@ fun LavaLamp(
 
             // Build Tapered Glass Bottle Chamber Path -- cached by size; rebuilt only on size change.
             val glassPath = remember(size) {
-                Path().apply {
-                    val bottomWidth = lampWidth * 0.95f
-                    val topWidth = lampWidth * 0.65f
-
-                    moveTo(centerX - bottomWidth / 2f, glassBottom)
-                    cubicTo(
-                        centerX - lampWidth * 0.48f, centerY + lampHeight * 0.2f,
-                        centerX - lampWidth * 0.38f, centerY - lampHeight * 0.2f,
-                        centerX - topWidth / 2f, glassTop
-                    )
-                    lineTo(centerX + topWidth / 2f, glassTop)
-                    cubicTo(
-                        centerX + lampWidth * 0.38f, centerY - lampHeight * 0.2f,
-                        centerX + lampWidth * 0.48f, centerY + lampHeight * 0.2f,
-                        centerX + bottomWidth / 2f, glassBottom
-                    )
-                    close()
-                }
+                LavaRenderUtils.buildGlassBottlePath(lampWidth, lampHeight, glassTop, glassBottom, centerX, centerY)
             }
 
             // LAYER 0: Custom full background image (drawn behind the entire component)
@@ -1931,78 +1705,3 @@ fun LavaLamp(
     }
 }
 
-private const val AGSL_SHADER = """
-    uniform shader inputShader;
-    uniform float threshold;
-    uniform float refractionStrength;
-    uniform float3 lightDir;
-    uniform float3 lightColor;
-    uniform float specularIntensity;
-    uniform float specularPower;
-
-    half4 main(float2 coord) {
-        half4 color = inputShader.eval(coord);
-        
-        if (color.a < threshold) {
-            return half4(0.0);
-        }
-        
-        // Liquid Color Normalization (Metaball Color Blending)
-        // Decode pre-multiplied additive colors resulting from BlendMode.Plus
-        float3 fluidColor = color.rgb / max(color.a, 0.0001);
-        color.rgb = clamp(fluidColor, 0.0, 1.0);
-        
-        float delta = 2.0; 
-        float a_left  = inputShader.eval(coord + float2(-delta, 0.0)).a;
-        float a_right = inputShader.eval(coord + float2(delta, 0.0)).a;
-        float a_up    = inputShader.eval(coord + float2(0.0, -delta)).a;
-        float a_down  = inputShader.eval(coord + float2(0.0, delta)).a;
-        
-        float3 normal = normalize(float3(a_left - a_right, a_up - a_down, 0.15));
-        
-        float2 refractedCoord = coord + normal.xy * refractionStrength;
-        half4 refractedColor = inputShader.eval(refractedCoord);
-        
-        float3 N = normal;
-        float3 L = normalize(lightDir);
-        float3 V = float3(0.0, 0.0, 1.0);
-        
-        float diffuse = max(dot(N, L), 0.0);
-        
-        float3 H = normalize(L + V);
-        float specular = pow(max(dot(N, H), 0.0), specularPower) * specularIntensity;
-        
-        float edgeGlow = smoothstep(threshold + 0.12, threshold, color.a);
-        
-        float3 baseColor = mix(color.rgb, refractedColor.rgb, 0.25);
-        
-        float3 finalColor = baseColor * (0.8 + 0.45 * diffuse) + lightColor * specular + baseColor * edgeGlow * 0.35;
-        
-        float finalAlpha = smoothstep(threshold, threshold + 0.02, color.a);
-        
-        return half4(finalColor, finalAlpha);
-    }
-"""
-
-private fun blendColorsHSV(color1: Color, color2: Color, fraction: Float): Color {
-    return lerpColorHSV(color1, color2, fraction)
-}
-
-private fun lerpColorHSV(color1: Color, color2: Color, fraction: Float): Color {
-    val hsv1 = hsvScratchA.get()!!
-    val hsv2 = hsvScratchB.get()!!
-    android.graphics.Color.colorToHSV(color1.toArgb(), hsv1)
-    android.graphics.Color.colorToHSV(color2.toArgb(), hsv2)
-    
-    val h = LavaPhysicsMath.interpolateHue(hsv1[0], hsv2[0], fraction)
-    val s = hsv1[1] + (hsv2[1] - hsv1[1]) * fraction
-    val v = hsv1[2] + (hsv2[2] - hsv1[2]) * fraction
-    val a = color1.alpha + (color2.alpha - color1.alpha) * fraction
-
-    // Reuse hsv1 as scratch for HSVToColor (avoids per-call FloatArray allocation).
-    hsv1[0] = h
-    hsv1[1] = s
-    hsv1[2] = v
-    val blendedInt = android.graphics.Color.HSVToColor((a * 255).toInt(), hsv1)
-    return Color(blendedInt)
-}
