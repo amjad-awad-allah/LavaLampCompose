@@ -1,7 +1,7 @@
 # 🌋 LavaLamp for Jetpack Compose
 
 [![Build Status](https://img.shields.io/badge/Android-100%25%20Build%20Successful-brightgreen.svg?style=for-the-badge&logo=android)](https://developer.android.com)
-[![Platform](https://img.shields.io/badge/Compose-v2026.05.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com)
+[![Platform](https://img.shields.io/badge/Compose%20BOM-2025.02.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com/jetpack/compose/bom)
 [![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
@@ -35,16 +35,10 @@ A fully tunable physics sandbox to play with viscosity, blobs, flow intensity, a
   <img src="media/plus.gif" width="600" alt="Pulse Effect"/>
 </p>
 
-### 💧 Liquid Image Warp
-Slice any image into a viscous fluid! Smear and distort it with touch, and watch the organic spring physics restore it.
+### 💧 Chamber Glass Bottle Mode
+Simulate an authentic glass chamber with customizable metallic cap, base, and realistic specular gloss highlights.
 <p align="center">
-  <img src="media/fluid_image.gif" width="600" alt="Liquid Image Warp"/>
-</p>
-
-### 🎙️ Audio-Reactive Engine
-Transform your microphone input into a living audio visualizer. The metaballs violently scale and glow to the beat while micro-particles drift based on frequency.
-<p align="center">
-  <img src="media/audio_reactive.gif" width="600" alt="Audio Reactive Engine"/>
+  <img src="media/bottel.gif" width="600" alt="Glass Bottle Mode"/>
 </p>
 
 ### 🌌 Ambient Modes (Zero & Reverse Gravity)
@@ -56,32 +50,39 @@ Invert gravity to simulate Wax Rain, or disable it entirely for a calm Zero-Grav
 
 ---
 
-## 📦 Installation & Versioning
+## 📦 Installation
 
-You can integrate this library directly into any Android application using **JitPack** and the GitHub release tag **`2.6.0`**.
-
-### 1. Register JitPack Repository
-Add the JitPack maven repository to your root project's `settings.gradle.kts` file:
+Ensure `mavenCentral()` is declared in your project's repository block (e.g. in `settings.gradle.kts`):
 
 ```kotlin
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
     }
 }
 ```
 
-### 2. Implement Library Dependency
-Add the dependency to your app's `build.gradle.kts` file:
+Add the dependency to your application module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.amjad-awad-allah:LavaLampCompose:2.6.0")
+    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.6.0")
 }
 ```
+
+---
+
+## 📱 Requirements
+
+| Requirement | Supported Level | Details |
+| :--- | :--- | :--- |
+| **Minimum SDK** | `minSdk = 24` (Android 7.0 Nougat) | Core fluid simulation and Compose canvas rendering |
+| **Target SDK** | `targetSdk = 35` (Android 15) | Validated against modern Android toolchains |
+| **3D AGSL Shaders** | Android 13+ (API 33+) | Hardware-accelerated 3D refraction and specular highlights |
+| **Hardware Blur** | Android 12 & 12L (API 31–32) | Hardware-accelerated `RenderEffect` blur and thresholding |
+| **Fallback Rendering** | API 24–30 / Emulators | Automatic Skia canvas additive color blending fallback |
+
 
 ---
 
@@ -288,12 +289,11 @@ fun InteractiveImageWarp(imageBitmap: ImageBitmap) {
 ### 🔋 Battery Protection
 Physics simulation calculations pause instantly and gyroscope sensor listeners unregister automatically when the app goes into the background, maintaining zero background battery drain.
 
-### 🎙️ Audio Permission Reliability
-The library manifest automatically declares:
-```xml
-<uses-permission android:name="android.permission.RECORD_AUDIO" />
-```
-This guarantees proper merging at build time. When using the microphone to capture real-time audio, request the runtime permission safely using your standard activity result launchers. If a permission is denied, the library falls back gracefully to standard convection physics without crashing.
+### 🎙️ Audio Architecture & Permissions
+- **Microphone Independence**: The core library does **not** declare or request the `RECORD_AUDIO` permission, nor does it take ownership of the microphone capture lifecycle.
+- **Pure Numerical Input**: `LavaLamp` consumes numerical audio data through `audioInfluence: Float` and `audioFrequencyBands: List<Float>`. This allows visualizer animations to be driven by any sound source (media players, ExoPlayer, synthesized waveforms, or microphone).
+- **Optional Helper**: The public class `LavaAudioProcessor(context)` is provided as an optional DSP utility for apps that choose to analyze live microphone input. If an application utilizes `LavaAudioProcessor` with microphone input, the host application must declare `<uses-permission android:name="android.permission.RECORD_AUDIO" />` in its own manifest and obtain user runtime permission before starting capture.
+
 
 ### 🧠 Memory Safety
 Cinematic grain textures and dynamically scaled bitmap shader buffers are explicitly recycled on disposal to prevent native garbage collector overhead and memory leaks.
@@ -376,7 +376,8 @@ If you are using R8/Proguard, add the following line to keep Skia/Compose drawin
 - **Audio-Reactive Mode**: Real-time microphone-driven viscous physics. Metamorphoses bubble scale, speed, and white glow shift dynamically to audio amplitudes.
 - **Ambient Micro-Particles**: Integrated glowing neon dust layer that reacts to fluid currents, gravity, and touch with viscous drag forces.
 - **Liquid Image Warp Polish**: Solved scrambling and overlapping issues. Textures now stitch seamlessly into a single continuous layout at rest and restore smoothly via mass-spring physical calculations.
-- **Microphone Permission MERGE**: Added standard `RECORD_AUDIO` declaration in both the library and companion manifests for seamless runtime request integrations.
+- **Microphone Independence**: Core library decoupled from microphone permissions; accepts numerical frequency bands directly.
+
 - **Developer DX & Safety**: Exhaustive KDoc parameters with hover support and require validation checks.
 
 ### [v2.0.0] - 2026-05-19
