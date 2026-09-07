@@ -3,17 +3,21 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
     `maven-publish`
+    signing
 }
  
-// Library Artifact Metadata for JitPack/Maven Central Publishing
-val libraryGroupId = "com.github.amjad-awad-allah"
+// Library Artifact Metadata for Maven Central Publishing
+val libraryGroupId = "io.github.amjad-awad-allah"
 val libraryArtifactId = "LavaLampCompose"
 val libraryVersion = "2.6.0"
 
 android {
     namespace = "io.github.amjad_awad_allah.lavalamp"
     publishing {
-        singleVariant("release")
+        singleVariant("release") {
+            withSourcesJar()
+            withJavadocJar()
+        }
     }
     compileSdk = 35
 
@@ -63,7 +67,52 @@ afterEvaluate {
                 groupId = libraryGroupId
                 artifactId = libraryArtifactId
                 version = libraryVersion
+
+                pom {
+                    name.set("LavaLampCompose")
+                    description.set("A state-of-the-art viscous fluid physics simulation library for Jetpack Compose.")
+                    url.set("https://github.com/amjad-awad-allah/LavaLampCompose")
+
+                    licenses {
+                        license {
+                            name.set("MIT License")
+                            url.set("https://opensource.org/licenses/MIT")
+                        }
+                    }
+
+                    developers {
+                        developer {
+                            id.set("amjad-awad-allah")
+                            name.set("Amjad Awadallah")
+                            email.set("amjad.awadallah93@gmail.com")
+                            url.set("https://github.com/amjad-awad-allah")
+                        }
+                    }
+
+                    scm {
+                        connection.set("scm:git:git://github.com/amjad-awad-allah/LavaLampCompose.git")
+                        developerConnection.set("scm:git:ssh://github.com/amjad-awad-allah/LavaLampCompose.git")
+                        url.set("https://github.com/amjad-awad-allah/LavaLampCompose")
+                    }
+                }
             }
         }
     }
+
+    signing {
+        val hasKey = project.hasProperty("signing.secretKey") ||
+                project.hasProperty("signingKey") ||
+                System.getenv("SIGNING_SECRET_KEY") != null ||
+                System.getenv("SIGNING_KEY") != null
+        val hasPassword = project.hasProperty("signing.password") ||
+                System.getenv("SIGNING_PASSWORD") != null
+        val isSigningConfigured = hasKey && hasPassword
+
+        setRequired { isSigningConfigured }
+        if (isSigningConfigured) {
+            sign(publishing.publications["release"])
+        }
+    }
 }
+
+
