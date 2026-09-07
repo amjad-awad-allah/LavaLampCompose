@@ -1,15 +1,29 @@
 package com.example.lavalamp
 
 /**
- * Pure mathematical equations and geometry calculations extracted from the LavaLamp physics engine.
- * Marked as internal to guarantee zero change to the public API surface while enabling direct unit testing.
+ * Pure mathematical equations, velocity integration, and geometry calculations extracted from the LavaLamp physics engine.
+ * Marked as internal to guarantee zero change to the public API surface while enabling direct unit testing
+ * and zero-allocation high-performance execution on the rendering thread.
  */
 internal object LavaPhysicsMath {
 
     /**
+     * Calculates the SPH volumetric overlap repulsion scalar push force.
+     * Formula: overlapRatio * softRepulsion * 4f, where overlapRatio = (minDist - dist) / minDist.
+     * Returns 0f if dist >= minDist or dist <= 0f.
+     */
+    fun calculateSphRepulsionPushForce(
+        dist: Float,
+        minDist: Float,
+        softRepulsion: Float
+    ): Float {
+        if (dist >= minDist || dist <= 0f) return 0f
+        val overlapRatio = (minDist - dist) / minDist
+        return overlapRatio * softRepulsion * 4f
+    }
+
+    /**
      * Calculates the SPH volumetric overlap repulsion force vector between two liquid blobs.
-     * When distance < minDist (where minDist = radiusI + radiusJ), returns the repulsive force vector (fx, fy).
-     * Returns Pair(0f, 0f) if distance >= minDist or distance <= 0f.
      */
     fun calculateSphRepulsionForce(
         dx: Float,
@@ -18,17 +32,33 @@ internal object LavaPhysicsMath {
         minDist: Float,
         softRepulsion: Float
     ): Pair<Float, Float> {
-        if (dist >= minDist || dist <= 0f) return Pair(0f, 0f)
-        val overlapRatio = (minDist - dist) / minDist
-        val pushForce = overlapRatio * softRepulsion * 4f
+        val pushForce = calculateSphRepulsionPushForce(dist, minDist, softRepulsion)
+        if (pushForce == 0f || dist <= 0f) return Pair(0f, 0f)
         val fx = (dx / dist) * pushForce
         val fy = (dy / dist) * pushForce
         return Pair(fx, fy)
     }
 
     /**
+     * Calculates the SPH surface tension / cohesion attraction scalar pull force.
+     * Formula: (1f - gap / maxGap) * 350f, where gap = dist - minDist and maxGap = interactionRadius - minDist.
+     * Returns 0f if dist < minDist or dist >= interactionRadius or dist <= 0f.
+     */
+    fun calculateSphCohesionPullForce(
+        dist: Float,
+        minDist: Float,
+        interactionRadius: Float
+    ): Float {
+        if (dist < minDist || dist >= interactionRadius || dist <= 0f) return 0f
+        val gap = dist - minDist
+        val maxGap = interactionRadius - minDist
+        if (maxGap <= 0f) return 0f
+        val pullFactor = 1f - (gap / maxGap)
+        return pullFactor * 350f
+    }
+
+    /**
      * Calculates the SPH surface tension / cohesion attraction force vector between two liquid blobs.
-     * Operates when minDist <= dist < interactionRadius (where interactionRadius = minDist * 1.6f).
      */
     fun calculateSphCohesionForce(
         dx: Float,
@@ -37,20 +67,26 @@ internal object LavaPhysicsMath {
         minDist: Float,
         interactionRadius: Float
     ): Pair<Float, Float> {
-        if (dist < minDist || dist >= interactionRadius || dist <= 0f) return Pair(0f, 0f)
-        val gap = dist - minDist
-        val maxGap = interactionRadius - minDist
-        if (maxGap <= 0f) return Pair(0f, 0f)
-        val pullFactor = 1f - (gap / maxGap)
-        val pullForce = pullFactor * 350f
+        val pullForce = calculateSphCohesionPullForce(dist, minDist, interactionRadius)
+        if (pullForce == 0f || dist <= 0f) return Pair(0f, 0f)
         val fx = (dx / dist) * pullForce
         val fy = (dy / dist) * pullForce
         return Pair(fx, fy)
     }
 
     /**
+     * Calculates Hooke's spring restoration force scalar for a single displacement axis.
+     * Formula: displacement * restorationStrength * 160f.
+     */
+    fun calculateSpringRestorationForce(
+        displacement: Float,
+        restorationStrength: Float
+    ): Float {
+        return displacement * restorationStrength * 160f
+    }
+
+    /**
      * Calculates Hooke's spring restoration force vector for fluid images.
-     * Restores a displaced blob towards its original rest coordinate (originalX, originalY).
      */
     fun calculateSpringRestorationForce(
         currentX: Float,
@@ -61,9 +97,25 @@ internal object LavaPhysicsMath {
     ): Pair<Float, Float> {
         val rx = originalX - currentX
         val ry = originalY - currentY
-        val fx = rx * restorationStrength * 160f
-        val fy = ry * restorationStrength * 160f
+        val fx = calculateSpringRestorationForce(rx, restorationStrength)
+        val fy = calculateSpringRestorationForce(ry, restorationStrength)
         return Pair(fx, fy)
+    }
+
+    /**
+     * Clamps a single velocity component if total speed exceeds maxSpeed (380f).
+     * Formula: (velocityComponent / currentSpeed) * maxSpeed.
+     */
+    fun clampComponentSpeed(
+        velocityComponent: Float,
+        currentSpeed: Float,
+        maxSpeed: Float = 380f
+    ): Float {
+        return if (currentSpeed > maxSpeed && currentSpeed > 0f) {
+            (velocityComponent / currentSpeed) * maxSpeed
+        } else {
+            velocityComponent
+        }
     }
 
     /**
@@ -72,7 +124,7 @@ internal object LavaPhysicsMath {
     fun clampSpeed(vx: Float, vy: Float, maxSpeed: Float = 380f): Pair<Float, Float> {
         val currentSpeed = kotlin.math.hypot(vx, vy)
         return if (currentSpeed > maxSpeed && currentSpeed > 0f) {
-            Pair((vx / currentSpeed) * maxSpeed, (vy / currentSpeed) * maxSpeed)
+            Pair(clampComponentSpeed(vx, currentSpeed, maxSpeed), clampComponentSpeed(vy, currentSpeed, maxSpeed))
         } else {
             Pair(vx, vy)
         }
@@ -81,6 +133,7 @@ internal object LavaPhysicsMath {
     /**
      * Calculates the active tapered glass width for a given vertical coordinate inside the bottle.
      * Geometry taper: 60% width at top (progress 0), 100% width at bottom (progress 1).
+     * Formula: lampWidth * (0.6f + relativeHeightProgress * 0.4f), where relativeHeightProgress = (y - glassTop) / lampHeight.
      */
     fun calculateActiveGlassWidth(
         y: Float,
@@ -93,9 +146,7 @@ internal object LavaPhysicsMath {
     }
 
     /**
-     * Calculates AABB obstacle ejection and velocity reflection when a blob center is inside a rectangle.
-     * Finds closest edge among (left, right, top, bottom), ejects position by radius,
-     * and reflects normal velocity with 0.5 damping factor.
+     * Data holder for AABB obstacle collision resolution result.
      */
     data class ObstacleEjectionResult(
         val x: Float,
@@ -104,6 +155,11 @@ internal object LavaPhysicsMath {
         val vy: Float
     )
 
+    /**
+     * Calculates AABB obstacle ejection and velocity reflection when a point is inside a rectangle.
+     * Finds closest edge among (left, right, top, bottom), ejects position by radius,
+     * and reflects normal velocity with 0.5 damping factor.
+     */
     fun resolveAabbInsideCollision(
         x: Float,
         y: Float,
@@ -149,6 +205,42 @@ internal object LavaPhysicsMath {
     }
 
     /**
+     * In-place zero-allocation resolution for a LavaBlob colliding inside an AABB obstacle.
+     */
+    fun resolveAabbInsideCollisionInPlace(
+        blob: LavaBlob,
+        currentRadius: Float,
+        rectLeft: Float,
+        rectTop: Float,
+        rectRight: Float,
+        rectBottom: Float
+    ) {
+        val dl = blob.x - rectLeft
+        val dr = rectRight - blob.x
+        val dt = blob.y - rectTop
+        val db = rectBottom - blob.y
+        val minDistance = minOf(dl, dr, dt, db)
+        when (minDistance) {
+            dl -> {
+                blob.x = rectLeft - currentRadius
+                blob.vx = -kotlin.math.abs(blob.vx) * 0.5f
+            }
+            dr -> {
+                blob.x = rectRight + currentRadius
+                blob.vx = kotlin.math.abs(blob.vx) * 0.5f
+            }
+            dt -> {
+                blob.y = rectTop - currentRadius
+                blob.vy = -kotlin.math.abs(blob.vy) * 0.5f
+            }
+            else -> {
+                blob.y = rectBottom + currentRadius
+                blob.vy = kotlin.math.abs(blob.vy) * 0.5f
+            }
+        }
+    }
+
+    /**
      * Unwraps and interpolates circular hue angles in degrees [0..360) for HSV color lerping.
      * Prevents rainbow sweeping across the entire circle when crossing the 0°/360° boundary.
      */
@@ -166,6 +258,7 @@ internal object LavaPhysicsMath {
 
     /**
      * Integrates velocity with damping and acceleration inputs.
+     * Formula: currentVelocity * damping + inputForce * smoothingWeight.
      */
     fun integrateVelocity(
         currentVelocity: Float,

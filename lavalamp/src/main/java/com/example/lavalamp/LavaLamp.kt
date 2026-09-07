@@ -1032,8 +1032,11 @@ fun LavaLamp(
                         val dist = kotlin.math.sqrt(sqDist)
                         if (dist < minDist) {
                             // Volumetric Overlap Repulsion (prevent collapse)
-                            val overlapRatio = (minDist - dist) / minDist
-                            val pushForce = overlapRatio * currentPhysicsConfig.softRepulsion * 4f
+                            val pushForce = LavaPhysicsMath.calculateSphRepulsionPushForce(
+                                dist = dist,
+                                minDist = minDist,
+                                softRepulsion = currentPhysicsConfig.softRepulsion
+                            )
                             val fx = (dx / dist) * pushForce
                             val fy = (dy / dist) * pushForce
                             
@@ -1043,11 +1046,11 @@ fun LavaLamp(
                             blobJ.vy += fy * currentPhysicsConfig.smoothingWeight
                         } else {
                             // Surface Tension / Cohesion Attraction
-                            val gap = dist - minDist
-                            val maxGap = interactionRadius - minDist
-                            val pullFactor = 1f - (gap / maxGap)
-                            val pullForce = pullFactor * 350f // Strong smooth attraction
-                            
+                            val pullForce = LavaPhysicsMath.calculateSphCohesionPullForce(
+                                dist = dist,
+                                minDist = minDist,
+                                interactionRadius = interactionRadius
+                            )
                             val fx = (dx / dist) * pullForce
                             val fy = (dy / dist) * pullForce
                             
@@ -1149,19 +1152,19 @@ fun LavaLamp(
                         val rx = blob.originalX - blob.x
                         val ry = blob.originalY - blob.y
                         
-                        vxInput += rx * currentImageRestoration * 160f
-                        vyInput += ry * currentImageRestoration * 160f
+                        vxInput += LavaPhysicsMath.calculateSpringRestorationForce(rx, currentImageRestoration)
+                        vyInput += LavaPhysicsMath.calculateSpringRestorationForce(ry, currentImageRestoration)
                     }
 
-                    blob.vx = blob.vx * currentPhysicsConfig.damping + vxInput * currentPhysicsConfig.smoothingWeight
-                    blob.vy = blob.vy * currentPhysicsConfig.damping + vyInput * currentPhysicsConfig.smoothingWeight
+                    blob.vx = LavaPhysicsMath.integrateVelocity(blob.vx, vxInput, currentPhysicsConfig.damping, currentPhysicsConfig.smoothingWeight)
+                    blob.vy = LavaPhysicsMath.integrateVelocity(blob.vy, vyInput, currentPhysicsConfig.damping, currentPhysicsConfig.smoothingWeight)
 
                     // Speed Clamping (Viscosity Limit to prevent liquid from disintegrating or scattering)
                     val maxSpeed = 380f
                     val currentSpeed = hypot(blob.vx, blob.vy)
                     if (currentSpeed > maxSpeed) {
-                        blob.vx = (blob.vx / currentSpeed) * maxSpeed
-                        blob.vy = (blob.vy / currentSpeed) * maxSpeed
+                        blob.vx = LavaPhysicsMath.clampComponentSpeed(blob.vx, currentSpeed, maxSpeed)
+                        blob.vy = LavaPhysicsMath.clampComponentSpeed(blob.vy, currentSpeed, maxSpeed)
                     }
 
                     // E. Update positions
@@ -1196,36 +1199,25 @@ fun LavaLamp(
                             }
                         } else {
                             // Blob center is inside the rectangle; eject it to the closest edge
-                            val dl = blob.x - rect.left
-                            val dr = rect.right - blob.x
-                            val dt = blob.y - rect.top
-                            val db = rect.bottom - blob.y
-                            val minDistance = minOf(dl, dr, dt, db)
-                            when (minDistance) {
-                                dl -> {
-                                    blob.x = rect.left - currentRadius
-                                    blob.vx = -kotlin.math.abs(blob.vx) * 0.5f
-                                }
-                                dr -> {
-                                    blob.x = rect.right + currentRadius
-                                    blob.vx = kotlin.math.abs(blob.vx) * 0.5f
-                                }
-                                dt -> {
-                                    blob.y = rect.top - currentRadius
-                                    blob.vy = -kotlin.math.abs(blob.vy) * 0.5f
-                                }
-                                db -> {
-                                    blob.y = rect.bottom + currentRadius
-                                    blob.vy = kotlin.math.abs(blob.vy) * 0.5f
-                                }
-                            }
+                            LavaPhysicsMath.resolveAabbInsideCollisionInPlace(
+                                blob = blob,
+                                currentRadius = currentRadius,
+                                rectLeft = rect.left,
+                                rectTop = rect.top,
+                                rectRight = rect.right,
+                                rectBottom = rect.bottom
+                            )
                         }
                     }
 
                     if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) {
                         // H. Strict horizontal boundary collision (Keep strictly within glass tapered width!)
-                        val relativeHeightProgress = (blob.y - glassTop) / lampHeight
-                        val activeGlassWidth = lampWidth * (0.6f + relativeHeightProgress * 0.4f)
+                        val activeGlassWidth = LavaPhysicsMath.calculateActiveGlassWidth(
+                            y = blob.y,
+                            glassTop = glassTop,
+                            lampHeight = lampHeight,
+                            lampWidth = lampWidth
+                        )
                         
                         val minX = centerX - activeGlassWidth / 2f + currentRadius
                         val maxX = centerX + activeGlassWidth / 2f - currentRadius
@@ -1989,16 +1981,7 @@ private fun lerpColorHSV(color1: Color, color2: Color, fraction: Float): Color {
     android.graphics.Color.colorToHSV(color1.toArgb(), hsv1)
     android.graphics.Color.colorToHSV(color2.toArgb(), hsv2)
     
-    var h1 = hsv1[0]
-    var h2 = hsv2[0]
-    val diff = h2 - h1
-    if (diff > 180f) {
-        h1 += 360f
-    } else if (diff < -180f) {
-        h2 += 360f
-    }
-    
-    val h = ((h1 + (h2 - h1) * fraction) % 360f + 360f) % 360f
+    val h = LavaPhysicsMath.interpolateHue(hsv1[0], hsv2[0], fraction)
     val s = hsv1[1] + (hsv2[1] - hsv1[1]) * fraction
     val v = hsv1[2] + (hsv2[2] - hsv1[2]) * fraction
     val a = color1.alpha + (color2.alpha - color1.alpha) * fraction
