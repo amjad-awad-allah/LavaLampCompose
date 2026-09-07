@@ -1,4 +1,4 @@
-package com.example.lavacomponent
+package io.github.amjad_awad_allah.lavalamp.sample
 
 import org.junit.Test
 

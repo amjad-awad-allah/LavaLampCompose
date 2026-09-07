@@ -1,4 +1,4 @@
-package com.example.lavalamp
+package io.github.amjad_awad_allah.lavalamp
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

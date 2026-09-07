@@ -1,4 +1,4 @@
-package com.example.lavalamp
+package io.github.amjad_awad_allah.lavalamp
 
 /**
  * Pure mathematical equations, velocity integration, and geometry calculations extracted from the LavaLamp physics engine.

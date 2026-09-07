@@ -1,4 +1,4 @@
-package com.example.lavacomponent
+package io.github.amjad_awad_allah.lavalamp.sample
 
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -37,17 +37,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.example.lavalamp.LavaLamp
-import com.example.lavalamp.LavaLampStyle
-import com.example.lavalamp.LavaShaderConfig
-import com.example.lavalamp.LavaMode
-import com.example.lavalamp.LavaBackground
-import com.example.lavalamp.LavaPhysicsConfig
-import com.example.lavalamp.LavaContainerMode
-import com.example.lavalamp.LavaGravity
-import com.example.lavalamp.LavaGlassStyle
-import com.example.lavalamp.LavaViscosity
-import com.example.lavalamp.LavaAudioProcessor
+import io.github.amjad_awad_allah.lavalamp.LavaLamp
+import io.github.amjad_awad_allah.lavalamp.LavaLampStyle
+import io.github.amjad_awad_allah.lavalamp.LavaShaderConfig
+import io.github.amjad_awad_allah.lavalamp.LavaMode
+import io.github.amjad_awad_allah.lavalamp.LavaBackground
+import io.github.amjad_awad_allah.lavalamp.LavaPhysicsConfig
+import io.github.amjad_awad_allah.lavalamp.LavaContainerMode
+import io.github.amjad_awad_allah.lavalamp.LavaGravity
+import io.github.amjad_awad_allah.lavalamp.LavaGlassStyle
+import io.github.amjad_awad_allah.lavalamp.LavaViscosity
+import io.github.amjad_awad_allah.lavalamp.LavaAudioProcessor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest

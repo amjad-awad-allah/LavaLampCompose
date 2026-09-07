@@ -5,12 +5,12 @@ plugins {
 }
 
 android {
-    namespace = "com.example.lavacomponent"
+    namespace = "io.github.amjad_awad_allah.lavalamp.sample"
     compileSdk = 35
 
 
     defaultConfig {
-        applicationId = "com.example.lavacomponent"
+        applicationId = "io.github.amjad_awad_allah.lavalamp.sample"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

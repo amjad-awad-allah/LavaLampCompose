@@ -1,1 +1,1 @@
-# Standard Proguard rules for com.example.lavalamp library module
+# Standard Proguard rules for io.github.amjad_awad_allah.lavalamp library module

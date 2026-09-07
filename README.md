@@ -133,7 +133,7 @@ Display a premium interactive Lava Lamp in your Compose layout in just a single 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.example.lavalamp.LavaLamp
+import io.github.amjad_awad_allah.lavalamp.LavaLamp
 
 @Composable
 fun PremiumLavaScreen() {

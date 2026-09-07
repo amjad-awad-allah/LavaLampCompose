@@ -11,7 +11,7 @@ val libraryArtifactId = "LavaLampCompose"
 val libraryVersion = "2.6.0"
 
 android {
-    namespace = "com.example.lavalamp"
+    namespace = "io.github.amjad_awad_allah.lavalamp"
     publishing {
         singleVariant("release")
     }
