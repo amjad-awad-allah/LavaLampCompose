@@ -306,7 +306,9 @@ class LavaAudioProcessor(private val context: Context) {
  * Defines the rendering mode for the lava lamp blobs (programmatic vector gradients vs custom PNG assets).
  */
 sealed interface LavaMode {
+    /** Renders procedural vector gradient blobs using a design preset or custom colors. */
     data class Vector(val style: LavaLampStyle = LavaLampStyle.CYBERPUNK, val customColors: List<Color>? = null) : LavaMode
+    /** Renders custom [ImageBitmap] textures as floating liquid sprites. */
     data class Png(val images: List<ImageBitmap>) : LavaMode
 }
 
@@ -314,8 +316,11 @@ sealed interface LavaMode {
  * Defines the background rendering styles (classic gradient, transparent, or custom overlays).
  */
 sealed interface LavaBackground {
+    /** Renders the ambient gradient backdrop matching the current [LavaLampStyle]. */
     object StyleBackdrop : LavaBackground
+    /** Renders a transparent background, suitable for overlaying the lava lamp on custom layouts. */
     object Transparent : LavaBackground
+    /** Renders user-provided background images for the chamber interior and/or whole container. */
     data class Custom(
         val chamberImage: ImageBitmap? = null,
         val wholeImage: ImageBitmap? = null
@@ -423,6 +428,14 @@ data class LavaShaderConfig(
  * @param fluidImage A source bitmap image to liquefy, slice, and warp under physical forces before smoothly restoring back to its original layout.
  * @param imageRestorationStrength Proportional spring stiffness pulling image slices back to their original rest coordinate (0f to disable). Cannot be negative.
  * @param enableTiltDeformation Allows device accelerometer tilt sloshing when in fluid image mode.
+ * @param audioInfluence Multiplier determining the strength of audio frequency band response on blob velocity and displacement (0f disables audio reactivity). Cannot be negative.
+ * @param audioFrequencyBands Normalized frequency band amplitudes in range [0..1] (e.g. Bass, Mid, Treble) used to modulate blob dynamics and buoyancy.
+ * @param enableParticles When true, enables micro-particle dust effects drifting through the fluid chamber.
+ * @param particleCount The total number of micro-particles to simulate when [enableParticles] is true. Cannot be negative.
+ * @param enableColorMixing When true, dynamically blends colors of adjacent blobs on proximity and collision.
+ * @param colorMixingRate Rate of HSV color convergence when [enableColorMixing] is enabled.
+ * @param targetFps Target frames per second for physics computation and rendering (default: 60).
+ * @param reducedMotion When true, dampens fluid movement and disables rapid shake/tilt dynamics for accessibility.
  */
 @Composable
 fun LavaLamp(
