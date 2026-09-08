@@ -2,6 +2,7 @@
 
 [![Build Status](https://img.shields.io/badge/Android-100%25%20Build%20Successful-brightgreen.svg?style=for-the-badge&logo=android)](https://developer.android.com)
 [![Platform](https://img.shields.io/badge/Compose%20BOM-2025.02.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com/jetpack/compose/bom)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.amjad-awad-allah/LavaLampCompose.svg?style=for-the-badge&label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.amjad-awad-allah/LavaLampCompose)
 [![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
@@ -63,11 +64,19 @@ dependencyResolutionManagement {
 }
 ```
 
-Add the dependency to your application module's `build.gradle.kts`:
+Add the dependency to your application module's `build.gradle.kts` (Kotlin DSL):
 
 ```kotlin
 dependencies {
     implementation("io.github.amjad-awad-allah:LavaLampCompose:2.6.0")
+}
+```
+
+Or `build.gradle` (Groovy DSL):
+
+```groovy
+dependencies {
+    implementation 'io.github.amjad-awad-allah:LavaLampCompose:2.6.0'
 }
 ```
 
@@ -326,6 +335,7 @@ If you are using R8/Proguard, add the following line to keep Skia/Compose drawin
 ## 📅 Changelog
 
 ### [v2.6.0] - 2026-07-04
+- **Maven Central Release**: Officially published and available on Maven Central under coordinates `io.github.amjad-awad-allah:LavaLampCompose:2.6.0`.
 - **Framerate Limiting (`targetFps`)**: Added API parameter to limit frame rate (e.g. to 30 FPS) to drastically reduce battery and GPU/CPU consumption, especially on 120Hz screens.
 - **Accessibility Reduced Motion (`reducedMotion`)**: Added API parameter to disable rapid movements, pulsing scale breathing, and shake-splitting for users with motion sensitivity.
 - **Zero-Recomposition Drag**: Replaced Compose state touch tracking with `LavaTouchHolder` volatile references, eliminating 100% of recomposition overhead during interactive drags.
