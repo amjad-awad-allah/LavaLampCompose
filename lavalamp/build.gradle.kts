@@ -100,16 +100,12 @@ afterEvaluate {
     }
 
     signing {
-        val hasKey = project.hasProperty("signing.secretKey") ||
-                project.hasProperty("signingKey") ||
-                System.getenv("SIGNING_SECRET_KEY") != null ||
-                System.getenv("SIGNING_KEY") != null
-        val hasPassword = project.hasProperty("signing.password") ||
-                System.getenv("SIGNING_PASSWORD") != null
-        val isSigningConfigured = hasKey && hasPassword
+        val isGpgConfigured = project.hasProperty("signing.gnupg.keyName") ||
+                project.hasProperty("signing.gnupg.executable")
 
-        setRequired { isSigningConfigured }
-        if (isSigningConfigured) {
+        setRequired { isGpgConfigured }
+        if (isGpgConfigured) {
+            useGpgCmd()
             sign(publishing.publications["release"])
         }
     }
