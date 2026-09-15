@@ -511,42 +511,42 @@ The repository includes a companion showcase application in the `app` module dem
 - **Container Mode Default Change**: Switched default `containerMode` from `LavaContainerMode.GLASS_BOTTLE` to `LavaContainerMode.AMBIENT_BACKGROUND`.
 - **Code Clean-up**: Removed obsolete `LavaLampComponent.kt`.
 
-### [v2.5.8] - 2026-06-09
+### [v2.5.8] - 2026-04-09
 - **Root Stability Fix**: Aligned all dependencies with stable versions.
 - **Target SDK**: Validated with SDK 35 and Compose BOM `2025.02.00`.
 - **JitPack Deployment**: Optimized for reproducible builds on remote CI environments.
 
-### [v2.5.7] - 2026-06-09
+### [v2.5.7] - 2026-04-09
 - **Plugin Fix**: Explicitly added missing `kotlin-android` plugin to build files for script compilation.
 - **Stability**: Fixed `kotlinOptions` unresolved references.
 
-### [v2.5.6] - 2026-06-09
+### [v2.5.6] - 2026-02-16
 - **Build Fix**: Resolved Kotlin script compilation error in `build.gradle.kts`.
 - **Compatibility**: Verified builds with Gradle 9.4.1.
 
-### [v2.5.5] - 2026-06-09
+### [v2.5.5] - 2026-02-09
 - **JVM Upgrade**: Configured Java 17 / JVM Target 17.
 - **Gradle 9 Compatibility**: Configured for Gradle 9.x compatibility.
 
-### [v2.5.4] - 2026-06-08
+### [v2.5.4] - 2026-01-06
 - **Sync Fix**: Internal build synchronization adjustments.
 
-### [v2.5.3] - 2026-06-08
+### [v2.5.3] - 2025-09-30
 - **Compatibility Fix**: Standardized `compileSdk` and `targetSdk` on 35 for stable toolchain compatibility.
 - **AGP Baseline**: Set minimum Android Gradle Plugin requirement to 8.7.3.
 
-### [v2.5.1] - 2026-06-07
+### [v2.5.1] - 2025-09-07
 - **Build Fix**: Fixed Kotlin DSL syntax in `build.gradle.kts` for `singleVariant`.
 - **Publishing**: Configured `maven-publish` plugin for artifact generation.
 
-### [v2.5.0] - 2026-05-20
+### [v2.5.0] - 2025-08-20
 - **Audio-Reactive Mode**: Real-time audio-driven viscous physics modulating bubble scale, speed, and visual dynamics.
 - **Ambient Micro-Particles**: Integrated glowing neon dust layer that reacts to fluid currents, gravity, and touch.
 - **Liquid Image Warp Polish**: Slices textures into a continuous fluid grid with spring-mass restoration.
 - **Microphone Decoupling**: Core library decoupled from microphone permissions; accepts numerical frequency bands directly.
 - **Developer DX**: Added KDoc documentation and parameter validation checks.
 
-### [v2.0.0] - 2026-05-19
+### [v2.0.0] - 2025-05-19
 - **SPH Physics**: Unified Volumetric SPH Cohesion Physics Engine.
 - **LavaContainerMode API**: Added support for full-screen ambient backgrounds without the bottle container.
 - **Gravity Inversion**: Added `lampRotation` API for inverting fluid flow.
