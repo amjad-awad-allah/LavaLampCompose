@@ -337,6 +337,16 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaPullToRefreshDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaPullToRefreshDefaults;
+	public final fun getColors ()Ljava/util/List;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaPullToRefreshKt {
+	public static final fun LavaPullToRefresh (ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLjava/util/List;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaQuality : java/lang/Enum {
 	public static final field AUTO Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
 	public static final field HIGH Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
@@ -369,6 +379,25 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaShaderConfig {
 	public final fun getSpecularPower ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaTransitionDefaults {
+	public static final field $stable I
+	public static final field DurationMillis I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDefaults;
+	public final fun getColors ()Ljava/util/List;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaTransitionDirection : java/lang/Enum {
+	public static final field DOWN Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDirection;
+	public static final field UP Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDirection;
+	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDirection;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaTransitionKt {
+	public static final fun LavaTransition (Ljava/lang/Object;Landroidx/compose/ui/Modifier;Ljava/util/List;Lio/github/amjad_awad_allah/lavalamp/LavaTransitionDirection;IZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaViscosity : java/lang/Enum {

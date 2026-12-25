@@ -51,6 +51,8 @@ private val InRealApps = listOf(
 
 private val Components = listOf(
     Demo(Screen.COMPONENTS, "🧩", "Ready-Made Components", "Loading indicator, button, card, theme colors, and control from code", Color(0xFF7C4DFF)),
+    Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", Color(0xFF29B6F6)),
+    Demo(Screen.PULL_TO_REFRESH, "💧", "Pull to Refresh", "Pull a drop off the edge of a list to reload it", Color(0xFFFFB300)),
     Demo(Screen.PERFORMANCE, "⏱️", "Performance Test", "Measures what each quality level costs on this phone", Color(0xFF26A69A))
 )
 

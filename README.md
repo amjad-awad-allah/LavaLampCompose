@@ -104,7 +104,7 @@ To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors).
 ## Key Features
 
 - 💧 **Viscous Fluid Dynamics**: Organic metaballs that wander on paths of their own, meet, melt together, and part again, driven by buoyancy, SPH-style soft repulsion, and light cohesion.
-- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, and `LavaCard`, with text that stays readable on any palette.
+- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaPullToRefresh`, and `LavaTransition` between screens.
 - 🎨 **Theme Colors**: Seven presets, or the colors of your own light or dark theme, with smooth changes between them.
 - 🎛️ **Control from Code**: Pause and resume the lamp, add blobs, shake it, or start over.
 - 🔋 **Adaptive Quality**: Saves energy in battery saver mode, on a hot device, and when frames are late.
@@ -164,6 +164,37 @@ LavaCard(Modifier.fillMaxWidth()) { contentColor ->
 - At most 30 frames per second, on the same frames for all cards, and at `LavaQuality.MEDIUM` by default.
 - `LavaCardDefaults.colors(palette)` keeps text readable, like that of the button.
 - `reducedMotion = true` shows a still picture, and so does "Remove animations" in the system settings.
+
+### Pull to Refresh
+
+```kotlin
+LavaPullToRefresh(isRefreshing = isLoading, onRefresh = { reload() }) {
+    LazyColumn(Modifier.fillMaxSize()) { /* … */ }
+}
+```
+
+- A drop stretches from the top edge and comes off once the pull is long enough. Letting go then calls `onRefresh`, once for each pull.
+- While `isRefreshing` is true, the drop splits into droplets that circle. Screen readers announce it as loading.
+- The user can push the droplets away and keep scrolling.
+- Pulling needs a pointer, so offer a button or menu item for refreshing as well.
+- `reducedMotion = true` calms the droplets and keeps the list from bouncing.
+
+### Screen Transition
+
+```kotlin
+LavaTransition(targetState = screen) { current ->
+    when (current) {
+        Screen.HOME -> HomeScreen()
+        Screen.DETAILS -> DetailsScreen()
+    }
+}
+```
+
+- Liquid rises over the old screen and uncovers the new one. Use `direction = LavaTransitionDirection.DOWN` on the way back.
+- Only one screen is composed at a time. They are exchanged while the liquid hides them.
+- Going back in the middle of a transition turns the liquid around without a jump.
+- State kept with `remember` is lost when a screen leaves, as in any `when`. Hoist it, or use a `SaveableStateHolder`.
+- 900 ms by default. `reducedMotion = true` fades between the screens instead, and "Remove animations" in the system settings changes them at once.
 
 ---
 
@@ -636,6 +667,10 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 ---
 
 ## Changelog
+
+### [v3.1.0] - Unreleased
+- **Screen transition**: `LavaTransition` changes from one screen to the next behind a wave of liquid.
+- **Pull to refresh**: `LavaPullToRefresh` stretches a drop from the edge of a list until it comes off.
 
 ### [v3.0.0] - Unreleased
 - **Grouped parameters**: `LavaLamp` takes `appearance`, `physics`, `image`, `audio`, `particles`, and `colorMixing` instead of 16 separate parameters. The parameters of 2.x are deprecated and will be removed in 4.0.

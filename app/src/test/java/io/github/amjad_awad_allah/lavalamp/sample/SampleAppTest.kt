@@ -2,16 +2,19 @@ package io.github.amjad_awad_allah.lavalamp.sample
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -77,11 +80,39 @@ class SampleAppTest {
     }
 
     @Test
+    fun `liquid leads to a drink and back to the menu`() {
+        scrollTo("Screen Transition")
+        rule.onNodeWithText("Screen Transition").performClick()
+        frames(40)
+        rule.onNodeWithText("Blue Lagoon").performClick()
+        frames(80)
+        rule.onNodeWithText("Back to the menu").performClick()
+        frames(80)
+        rule.onNodeWithText("Cloud Soda").assertIsDisplayed()
+    }
+
+    @Test
+    fun `refreshing brings new messages`() {
+        scrollTo("Pull to Refresh")
+        rule.onNodeWithText("Pull to Refresh").performClick()
+        frames(40)
+        assertEquals("Nour", firstSender())
+        rule.onNodeWithText("Refresh").performClick()
+        frames(220)
+        rule.onNodeWithText("Refresh").assertIsEnabled()
+        assertEquals("Hala", firstSender())
+    }
+
+    @Test
     fun `a preset changes the lamp`() {
         rule.onNodeWithText("Honey").performClick()
         frames(5)
         rule.onNodeWithText("Honey").assertIsSelected()
         rule.onNodeWithText(LampPreset.HONEY.description).assertIsDisplayed()
+    }
+
+    private fun firstSender() = listOf("Lina", "Omar", "Maya", "Sami", "Nour", "Karim", "Hala", "Ziad").minBy { name ->
+        rule.onAllNodesWithText(name).fetchSemanticsNodes().minOfOrNull { it.boundsInRoot.top } ?: Float.MAX_VALUE
     }
 
     private fun frames(count: Int) = repeat(count) { rule.mainClock.advanceTimeByFrame() }
@@ -98,8 +129,9 @@ class SampleAppTest {
 
     private companion object {
         val DEMOS = listOf(
-            "Music Player", "Sign In", "Ready-Made Components", "Performance Test", "Physics Sandbox", "Splash Screen",
-            "Custom PNG Objects", "Liquid Image Warp", "Color Blending", "Cinematic Showcase"
+            "Music Player", "Sign In", "Ready-Made Components", "Screen Transition", "Pull to Refresh",
+            "Performance Test", "Physics Sandbox", "Splash Screen", "Custom PNG Objects",
+            "Liquid Image Warp", "Color Blending", "Cinematic Showcase"
         )
     }
 }
