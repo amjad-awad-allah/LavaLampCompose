@@ -1,5 +1,8 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
+
 /**
  * Decides which display frames advance the simulation so that it averages the requested frame rate.
  *
@@ -47,5 +50,30 @@ internal class LavaFrameLimiter {
     companion object {
         const val SKIP = -1f
         private const val TOLERANCE_NANOS = 1_000_000L
+    }
+}
+
+/**
+ * Calls [onStep] with the seconds since the last call, on display frames and at most [targetFps] times per second,
+ * until it is cancelled. After a stall the time is cut short, so that nothing jumps. Tells [governor] when the frames
+ * came.
+ */
+internal suspend fun runFrameLoop(targetFps: () -> Int, governor: LavaQualityGovernor, onStep: (Float) -> Unit): Nothing {
+    val frameLimiter = LavaFrameLimiter()
+    governor.onGap()
+    while (true) {
+        val frameTimeNanos = withFrameNanos { it }
+        governor.onFrame(frameTimeNanos)
+        val elapsedSeconds = frameLimiter.onFrame(frameTimeNanos, targetFps())
+        if (elapsedSeconds != LavaFrameLimiter.SKIP) {
+            onStep(elapsedSeconds.coerceAtMost(0.066f))
+            continue
+        }
+        // Sleep through long gaps, waking early enough not to miss the frame that is due.
+        val sleepMillis = frameLimiter.remainingNanos / 1_000_000L - 8L
+        if (sleepMillis > 0L) {
+            delay(sleepMillis)
+            governor.onGap()
+        }
     }
 }

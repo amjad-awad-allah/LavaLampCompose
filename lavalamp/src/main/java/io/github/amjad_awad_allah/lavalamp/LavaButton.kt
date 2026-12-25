@@ -31,8 +31,6 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntSize
@@ -84,48 +82,8 @@ object LavaButtonDefaults {
         content: Color = legibleContentColor(palette)
     ): LavaButtonColors {
         val blobs = palette.map { it.legibleBehind(content) }
-        val away = if (content.luminance() > 0.18f) Color.Black else Color.White
-        return LavaButtonColors(container = lerp(blobs.first(), away, 0.45f), blobs = blobs, content = content)
+        return LavaButtonColors(container = containerBehind(blobs, content), blobs = blobs, content = content)
     }
-
-    private fun legibleContentColor(palette: List<Color>): Color {
-        fun score(content: Color) = palette.sumOf { contrast(it, content).coerceAtMost(COMFORTABLE_CONTRAST).toDouble() }
-        return if (score(Color.White) >= score(Color.Black)) Color.White else Color.Black
-    }
-
-    private fun Color.legibleBehind(content: Color): Color {
-        val away = if (content.luminance() > 0.18f) Color.Black else Color.White
-        for (percent in 0..100 step 4) {
-            val candidate = lerp(this, away, percent / 100f)
-            val isLegible = contrast(candidate.lit(BRIGHTEST, SPECULAR), content) >= MIN_CONTRAST &&
-                contrast(candidate.lit(DARKEST, 0f), content) >= MIN_CONTRAST
-            if (isLegible) return candidate
-        }
-        return away
-    }
-
-    /** What the light of the shader makes of a color. */
-    private fun Color.lit(gain: Float, glint: Float) = Color(
-        red = (red * gain + glint).coerceAtMost(1f),
-        green = (green * gain + glint).coerceAtMost(1f),
-        blue = (blue * gain + glint).coerceAtMost(1f)
-    )
-
-    /** What WCAG asks for normal text. */
-    private const val MIN_CONTRAST = 4.5f
-    private const val COMFORTABLE_CONTRAST = 6.5f
-
-    // The range of light that LavaShader puts on the liquid. The highlight is faint to keep text on top readable.
-    private const val BRIGHTEST = 1.3f
-    private const val DARKEST = 0.8f
-    internal const val SPECULAR = 0.06f
-}
-
-/** Contrast ratio as defined by WCAG, from 1 to 21. */
-internal fun contrast(a: Color, b: Color): Float {
-    val first = a.luminance() + 0.05f
-    val second = b.luminance() + 0.05f
-    return if (first > second) first / second else second / first
 }
 
 /**
@@ -195,7 +153,7 @@ private fun Liquid(
     modifier: Modifier
 ) {
     val brushes = remember(colors) { List(LavaButtonMotion.MAX_BLOBS) { LavaRenderer.blobBrush(colors[it % colors.size]) } }
-    val effects = remember { LavaEffectCache(ButtonLight) }
+    val effects = remember { LavaEffectCache(LegibleLight) }
     // Not state: only read when a press arrives
     val size = remember { arrayOf(IntSize.Zero) }
 
@@ -230,8 +188,6 @@ private fun Liquid(
             }
     )
 }
-
-private val ButtonLight = LavaShaderConfig(specularIntensity = LavaButtonDefaults.SPECULAR)
 
 private suspend fun LavaButtonMotion.runUntilSettled() {
     if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) {

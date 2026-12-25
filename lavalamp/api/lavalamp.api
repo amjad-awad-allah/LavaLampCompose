@@ -109,6 +109,29 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaButtonKt {
 	public static final fun LavaButton (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLandroidx/compose/ui/graphics/Shape;Lio/github/amjad_awad_allah/lavalamp/LavaButtonColors;Landroidx/compose/foundation/layout/PaddingValues;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaCardColors {
+	public static final field $stable I
+	public synthetic fun <init> (JLjava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlobs ()Ljava/util/List;
+	public final fun getContainer-0d7_KjU ()J
+	public final fun getContent-0d7_KjU ()J
+	public fun hashCode ()I
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaCardDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaCardDefaults;
+	public final fun colors-4WTKRHQ (Ljava/util/List;J)Lio/github/amjad_awad_allah/lavalamp/LavaCardColors;
+	public static synthetic fun colors-4WTKRHQ$default (Lio/github/amjad_awad_allah/lavalamp/LavaCardDefaults;Ljava/util/List;JILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaCardColors;
+	public final fun getContentPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getShape ()Landroidx/compose/ui/graphics/Shape;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaCardKt {
+	public static final fun LavaCard (Landroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/Shape;Lio/github/amjad_awad_allah/lavalamp/LavaCardColors;Landroidx/compose/foundation/layout/PaddingValues;Lio/github/amjad_awad_allah/lavalamp/LavaQuality;ZLkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaContainerMode : java/lang/Enum {
 	public static final field AMBIENT_BACKGROUND Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 	public static final field GLASS_BOTTLE Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
@@ -151,7 +174,30 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaLampColorsKt {
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaLampKt {
 	public static final synthetic fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLandroidx/compose/runtime/Composer;IIII)V
-	public static final fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLio/github/amjad_awad_allah/lavalamp/LavaLampColors;Landroidx/compose/runtime/Composer;IIIII)V
+	public static final fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLio/github/amjad_awad_allah/lavalamp/LavaLampColors;Lio/github/amjad_awad_allah/lavalamp/LavaQuality;Lio/github/amjad_awad_allah/lavalamp/LavaLampState;Landroidx/compose/runtime/Composer;IIIIII)V
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaLampState {
+	public static final field $stable I
+	public static final field Companion Lio/github/amjad_awad_allah/lavalamp/LavaLampState$Companion;
+	public static final field MAX_BLOBS I
+	public fun <init> ()V
+	public fun <init> (Z)V
+	public synthetic fun <init> (ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun addBlob-ztXjEt0 (JLandroidx/compose/ui/graphics/Color;)V
+	public static synthetic fun addBlob-ztXjEt0$default (Lio/github/amjad_awad_allah/lavalamp/LavaLampState;JLandroidx/compose/ui/graphics/Color;ILjava/lang/Object;)V
+	public final fun isPaused ()Z
+	public final fun pause ()V
+	public final fun reset ()V
+	public final fun resume ()V
+	public final fun shake ()V
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaLampState$Companion {
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaLampStateKt {
+	public static final fun rememberLavaLampState (ZLandroidx/compose/runtime/Composer;II)Lio/github/amjad_awad_allah/lavalamp/LavaLampState;
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaLampStyle : java/lang/Enum {
@@ -250,6 +296,16 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig {
 	public final fun getTouchInfluence ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaQuality : java/lang/Enum {
+	public static final field AUTO Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
+	public static final field HIGH Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
+	public static final field LOW Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
+	public static final field MEDIUM Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
+	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaQuality;
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaShaderConfig {

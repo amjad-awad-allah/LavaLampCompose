@@ -30,6 +30,7 @@ internal object LavaRenderer {
         blendMode: BlendMode
     ) {
         val time = simulation.time
+        @Suppress("UNUSED_VARIABLE") val redrawTick = simulation.revision
         val fluidImage = config.fluidImage
 
         simulation.blobs.forEachIndexed { index, blob ->
@@ -62,7 +63,7 @@ internal object LavaRenderer {
     /** Glowing dust. Belongs outside the metaball layer, whose blur and threshold would erase shapes this small. */
     fun DrawScope.drawParticles(simulation: LavaSimulation, colors: List<Color>) {
         // Particles are not snapshot state: reading the clock redraws them on every simulation step
-        @Suppress("UNUSED_VARIABLE") val redrawTick = simulation.time
+        @Suppress("UNUSED_VARIABLE") val redrawTick = simulation.time + simulation.revision
 
         val particles = simulation.particles
         for (i in 0 until particles.size) {

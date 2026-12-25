@@ -3,6 +3,7 @@ package io.github.amjad_awad_allah.lavalamp
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -66,12 +67,20 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     var time by mutableFloatStateOf(0f)
         private set
 
+    /** Changes when a still picture has to be drawn again although [time] stands still. */
+    var revision by mutableIntStateOf(0)
+        private set
+
     var chamber = LavaChamber(0f, 0f)
         private set
 
     private var imageGrid = LavaImageGrid(0)
     private var previousTouch: Offset? = null
     private var dropletReleasedInGesture = false // At most one droplet is pinched off per touch gesture
+
+    /** What [restart] goes back to. */
+    private var initialCount = 0
+    private var colors: List<Color> = listOf(Color.White)
 
     private var fadeColors: List<Color>? = null
     private var fadeSeconds = 0f
@@ -94,25 +103,42 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
 
     /** Replaces all blobs. They get a position in the first step that knows the container size. */
     fun populateBlobs(count: Int, colors: List<Color>) {
+        initialCount = count
+        this.colors = colors
         fadeColors = null
         blobs.clear()
-        repeat(count) { index ->
-            blobs.add(
-                LavaBlob(
-                    color = colors[index % colors.size],
-                    baseRadius = Random.nextFloat() * 32f + 58f,
-                    imageIndex = index
-                )
-            )
-        }
+        repeat(count) { index -> blobs.add(newBlob(index, colors[index % colors.size])) }
     }
+
+    /** Starts over with the number of blobs from the last [populateBlobs] and the current colors. */
+    fun restart() = populateBlobs(initialCount, colors)
+
+    /** Adds a blob at the given place, unless there are too many or the blobs are slices of an image. */
+    fun addBlob(at: Offset, color: Color?) {
+        if (blobs.size >= LavaLampState.MAX_BLOBS || config.fluidImage != null) return
+        val index = blobs.size
+        blobs.add(newBlob(index, color ?: colors[index % colors.size]).apply { x = at.x; y = at.y })
+    }
+
+    private fun newBlob(index: Int, color: Color) =
+        LavaBlob(color = color, baseRadius = Random.nextFloat() * 32f + 58f, imageIndex = index)
 
     /** Fades all blobs from the color they have now to the given ones, within [RECOLOR_SECONDS]. */
     fun recolorBlobs(colors: List<Color>) {
+        this.colors = colors
         blobs.forEach { it.fadeTo = null }
         val isUnchanged = blobs.withIndex().all { (index, blob) -> blob.color == colors[index % colors.size] }
         fadeColors = if (isUnchanged) null else colors
         fadeSeconds = 0f
+    }
+
+    /**
+     * Brings a paused simulation up to date without moving it: new blobs get a place, and a color fade ends at once.
+     */
+    fun settleStill() {
+        fadeSeconds = RECOLOR_SECONDS
+        step(0f)
+        revision++
     }
 
     /** Replaces all micro-particles, scattering them inside a container of the given size. */

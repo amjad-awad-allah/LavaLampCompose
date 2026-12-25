@@ -11,15 +11,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.amjad_awad_allah.lavalamp.LavaRenderer.drawBlobs
 import io.github.amjad_awad_allah.lavalamp.LavaRenderer.drawParticles
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlin.math.ceil
 
 /**
  * A highly customizable, high-fidelity physics-based Lava Lamp component for Jetpack Compose.
@@ -59,6 +61,8 @@ import kotlinx.coroutines.isActive
  * @param targetFps Target frames per second for physics computation and rendering (default: 60).
  * @param reducedMotion When true, dampens fluid movement and disables shake, tilt, breathing, and pulse dynamics for accessibility.
  * @param colors Colors of the liquid and its background, for example taken from the app theme. Takes precedence over the colors of [mode] and its style; null uses those. Overlapping blobs keep these colors instead of glowing brighter. Changes fade in smoothly.
+ * @param quality Balance between looks and battery. [LavaQuality.AUTO] saves energy in battery saver mode, on a hot device, and when frames are late; [targetFps] stays the upper limit.
+ * @param state Pauses the lamp, adds blobs, or shakes it from code. See [rememberLavaLampState].
  */
 @Composable
 fun LavaLamp(
@@ -92,7 +96,9 @@ fun LavaLamp(
     colorMixingRate: Float = 0.5f,
     targetFps: Int = 60,
     reducedMotion: Boolean = false,
-    colors: LavaLampColors? = null
+    colors: LavaLampColors? = null,
+    quality: LavaQuality = LavaQuality.AUTO,
+    state: LavaLampState = rememberLavaLampState()
 ) {
     require(blobCount > 0) { "LavaLamp: blobCount must be greater than 0 (provided: $blobCount)" }
     require(blobScale > 0f) { "LavaLamp: blobScale must be positive (provided: $blobScale)" }
@@ -144,17 +150,32 @@ fun LavaLamp(
     LaunchedEffect(enableParticles, particleCount, size) {
         simulation.populateParticles(if (enableParticles) particleCount else 0, size.width, size.height)
     }
+    if (state.isPaused) {
+        // Nothing steps the simulation now, so changes that are visible in a still picture are applied here
+        LaunchedEffect(simulation, blobCount, targetColors.blobs, enableParticles, particleCount, size, fluidImage) {
+            simulation.settleStill()
+        }
+    }
 
     LavaSensorEffect(
-        enabled = sensorReactive && (fluidImage == null || enableTiltDeformation),
+        enabled = sensorReactive && !state.isPaused && (fluidImage == null || enableTiltDeformation),
         sensors = simulation.sensors
     )
-    LavaFrameLoop(simulation, targetFps)
+    val governor = rememberLavaQualityGovernor(isActive = quality == LavaQuality.AUTO)
+    val level = if (quality == LavaQuality.AUTO) governor.level else quality
+    LavaFrameLoop(simulation, state, targetFps.coerceAtMost(level.maxFps), governor)
 
     val blobFactor = LavaChamber(size.width.toFloat(), size.height.toFloat()).blobFactor
-    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null, blobFactor) {
-        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity).scaledBy(blobFactor), shaderConfig) else null
+    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null, blobFactor, level) {
+        if (fluidImage == null) {
+            val light = if (level == LavaQuality.LOW) shaderConfig.copy(enabled = false) else shaderConfig
+            LavaMetaballEffect.create(LavaMelt.of(viscosity).scaledBy(blobFactor * level.renderScale), light)
+        } else {
+            null
+        }
     }
+    // Without the effect there is little to save, and image slices would only lose detail
+    val renderScale = if (metaballEffect == null) 1f else level.renderScale
 
     // The presets are tuned to glow where blobs overlap. Theme colors have to stay recognizable instead, and would
     // add up to white, which is invisible on a light background.
@@ -199,17 +220,20 @@ fun LavaLamp(
                 modifier = Modifier
                     .fillMaxSize()
                     .lavaTouchDetector(interactive, simulation.touch)
+                    .renderAt(renderScale)
                     .graphicsLayer { renderEffect = metaballEffect }
             ) {
-                if (isBottle) {
-                    clipPath(glassPath) {
-                        // Glowing reservoirs at both ends of the bottle
-                        drawCircle(bottomPoolBrush, chamber.lampWidth * 0.45f, Offset(chamber.centerX, chamber.glassBottom + 20f))
-                        drawCircle(topPoolBrush, chamber.lampWidth * 0.32f, Offset(chamber.centerX, chamber.glassTop - 15f))
+                scale(renderScale, pivot = Offset.Zero) {
+                    if (isBottle) {
+                        clipPath(glassPath) {
+                            // Glowing reservoirs at both ends of the bottle
+                            drawCircle(bottomPoolBrush, chamber.lampWidth * 0.45f, Offset(chamber.centerX, chamber.glassBottom + 20f))
+                            drawCircle(topPoolBrush, chamber.lampWidth * 0.32f, Offset(chamber.centerX, chamber.glassTop - 15f))
+                            drawBlobs(simulation, config, chamber, blobImages, pulseSpeed, blobBlendMode)
+                        }
+                    } else {
                         drawBlobs(simulation, config, chamber, blobImages, pulseSpeed, blobBlendMode)
                     }
-                } else {
-                    drawBlobs(simulation, config, chamber, blobImages, pulseSpeed, blobBlendMode)
                 }
             }
 
@@ -250,24 +274,39 @@ private fun reservoirBrush(color: Color, center: Offset, radius: Float) = Brush.
     radius = radius
 )
 
-/** Steps [simulation] on display frames, at most [targetFps] times per second, while the app is visible. */
+/**
+ * Lays out what follows at [scale] times its size and stretches it back. An effect in there has fewer pixels to
+ * compute: the layer it needs is as large as the layout, whatever it is stretched to later.
+ */
+internal fun Modifier.renderAt(scale: Float): Modifier = if (scale == 1f) this else layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    // Rounded up, so that the stretched picture never ends short of the edge
+    val placeable = measurable.measure(Constraints.fixed(ceil(width * scale).toInt(), ceil(height * scale).toInt()))
+    layout(width, height) {
+        placeable.placeWithLayer(0, 0) {
+            scaleX = 1f / scale
+            scaleY = 1f / scale
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+    }
+}
+
+/**
+ * Steps [simulation] on display frames, at most [targetFps] times per second, while the app is visible and the lamp
+ * is not paused. Tells [governor] when the frames came.
+ */
 @Composable
-private fun LavaFrameLoop(simulation: LavaSimulation, targetFps: Int) {
+private fun LavaFrameLoop(simulation: LavaSimulation, state: LavaLampState, targetFps: Int, governor: LavaQualityGovernor) {
+    if (state.isPaused) return
     val currentTargetFps by rememberUpdatedState(targetFps)
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, simulation) {
+    LaunchedEffect(lifecycleOwner, simulation, state) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val frameLimiter = LavaFrameLimiter()
             simulation.onLoopStarted()
-            while (isActive) {
-                val elapsedSeconds = frameLimiter.onFrame(withFrameNanos { it }, currentTargetFps)
-                if (elapsedSeconds == LavaFrameLimiter.SKIP) {
-                    // Sleep through long gaps, waking early enough not to miss the frame that is due.
-                    val sleepMillis = frameLimiter.remainingNanos / 1_000_000L - 8L
-                    if (sleepMillis > 0L) delay(sleepMillis)
-                    continue
-                }
-                simulation.step(elapsedSeconds.coerceAtMost(0.066f))
+            runFrameLoop({ currentTargetFps }, governor) { elapsedSeconds ->
+                state.deliverTo(simulation)
+                simulation.step(elapsedSeconds)
             }
         }
     }

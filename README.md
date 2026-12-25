@@ -27,6 +27,7 @@
   - [Device Sensors (Tilt & Shake)](#device-sensors-tilt--shake)
   - [UI Obstacle Deflection](#ui-obstacle-deflection)
   - [Liquid Image Warp](#liquid-image-warp)
+  - [Control from Code](#control-from-code)
 - [Accessibility (Reduced Motion)](#accessibility-reduced-motion)
 - [Performance Options](#performance-options)
 - [Audio-Reactive Functionality](#audio-reactive-functionality)
@@ -132,6 +133,19 @@ LavaButton(onClick = { save() }) { contentColor ->
 - It is a regular button for touch, keyboard, and screen readers, at least 48 dp high.
 - `reducedMotion = true` calms the motion, and "Remove animations" in the system settings stops it.
 
+### Card
+
+```kotlin
+LavaCard(Modifier.fillMaxWidth()) { contentColor ->
+    Text("Balance", color = contentColor)
+}
+```
+
+- Slow liquid behind any content, clipped to `shape`. It does not react to touch or tilt.
+- It stops while the card is scrolled off the screen or the app is in the background.
+- `LavaCardDefaults.colors(palette)` keeps text readable, like that of the button.
+- `reducedMotion = true` shows a still picture, and so does "Remove animations" in the system settings.
+
 ---
 
 ## Configuration & API Reference
@@ -173,7 +187,9 @@ fun LavaLamp(
     colorMixingRate: Float = 0.5f,
     targetFps: Int = 60,
     reducedMotion: Boolean = false,
-    colors: LavaLampColors? = null
+    colors: LavaLampColors? = null,
+    quality: LavaQuality = LavaQuality.AUTO,
+    state: LavaLampState = rememberLavaLampState()
 )
 ```
 
@@ -210,6 +226,8 @@ fun LavaLamp(
 | `targetFps` | `Int` | `60` | Frame rate cap for simulation and rendering (`>= 1`). |
 | `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing, pulse, tilt, and shake splitting. |
 | `colors` | `LavaLampColors?` | `null` | Colors of the liquid and its background, for example from the app theme. Takes precedence over the colors of `mode`; changes fade in. |
+| `quality` | `LavaQuality` | `AUTO` | Balance between looks and battery. See [Adaptive Quality](#adaptive-quality-quality). |
+| `state` | `LavaLampState` | `rememberLavaLampState()` | Controls the lamp from code. See [Control from Code](#control-from-code). |
 
 ---
 
@@ -380,6 +398,23 @@ fun FluidImageDisplay(imageBitmap: ImageBitmap) {
 
 ---
 
+### Control from Code
+
+```kotlin
+val lava = rememberLavaLampState()
+LavaLamp(state = lava)
+
+lava.pause()   // Keeps the picture, requests no frames, and releases the sensor
+lava.resume()  // Goes on from the same place
+lava.addBlob(at = Offset(x, y), color = Color.Red)
+lava.shake()
+lava.reset()
+```
+
+Positions are pixels relative to the lamp. What you ask for while the lamp is paused happens once it moves again. A lamp holds at most 40 blobs.
+
+---
+
 ## Accessibility (Reduced Motion)
 
 `LavaLamp` includes built-in support for users who are sensitive to motion or visual animations:
@@ -428,6 +463,16 @@ LavaLamp(
     targetFps = 30 // Caps physics and render loop to 30 FPS
 )
 ```
+
+### Adaptive Quality (`quality`)
+
+| Level | Frame rate | Resolution of the liquid | Light and refraction |
+|---|---|---|---|
+| `HIGH` | Up to `targetFps` | Full | On |
+| `MEDIUM` | Up to 60 | Half the width and height | On |
+| `LOW` | Up to 30 | Half the width and height | Off |
+
+`LavaQuality.AUTO`, the default, starts with `HIGH`. It changes to `MEDIUM` when frames are late again and again or the device gets warm (API 29+), and to `LOW` in battery saver mode or when the device is hot. It goes down within seconds and up slowly. The resolution only matters on API 31+, where the liquid melts together.
 
 ### Resource Management
 - **Lifecycle Integration**: The internal simulation uses `repeatOnLifecycle(Lifecycle.State.STARTED)` and `RESUMED` for sensor listeners, pausing execution and releasing accelerometer listeners when the app is backgrounded.
@@ -538,6 +583,11 @@ The repository includes a companion showcase application in the `app` module dem
 ---
 
 ## Changelog
+
+### [v2.8.0] - Unreleased
+- **Control from code**: New `rememberLavaLampState()` to pause and resume the lamp, add blobs, shake, and reset it. A paused lamp requests no frames.
+- **Adaptive quality**: New `quality` parameter. By default the lamp now saves energy in battery saver mode, on a hot device, and when frames are late. Pass `LavaQuality.HIGH` for the previous behavior.
+- **Card**: New `LavaCard`, a container with slow liquid behind its content that stops when it is scrolled off the screen.
 
 ### [v2.7.0] - Unreleased
 - **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
