@@ -1,4 +1,4 @@
-# 🌋 LavaLamp for Jetpack Compose
+# <img src="media/icon.png" width="40" height="40" align="texttop" alt=""> LavaLamp for Jetpack Compose
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.amjad-awad-allah/LavaLampCompose?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.amjad-awad-allah/LavaLampCompose)
 [![CI](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml)
