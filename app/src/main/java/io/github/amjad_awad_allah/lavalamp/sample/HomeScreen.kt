@@ -46,7 +46,9 @@ private class Demo(val screen: Screen, val emoji: String, val title: String, val
 
 private val InRealApps = listOf(
     Demo(Screen.MUSIC, "🎵", "Music Player", "Takes its colors from the cover and moves with the beat", Color(0xFFFF4F8B)),
-    Demo(Screen.LOGIN, "🔐", "Sign In", "Liquid flows around the form, and the button loads", Color(0xFF00BCD4))
+    Demo(Screen.LOGIN, "🔐", "Sign In", "Liquid flows around the form, and the button loads", Color(0xFF00BCD4)),
+    Demo(Screen.INCOMING_CALL, "📞", "Incoming Call", "Two liquids that meet when the call is answered", Color(0xFF00C853)),
+    Demo(Screen.PIN, "🔢", "PIN Lock", "A drop falls with each digit, and a wrong code shakes them", Color(0xFFB388FF))
 )
 
 private val Components = listOf(
@@ -54,6 +56,7 @@ private val Components = listOf(
     Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", Color(0xFF29B6F6)),
     Demo(Screen.PULL_TO_REFRESH, "💧", "Pull to Refresh", "Pull a drop off the edge of a list to reload it", Color(0xFFFFB300)),
     Demo(Screen.CONTROLS, "🎛️", "Liquid Controls", "Switch, slider, and navigation bar for the lamps of a home", Color(0xFFFF4F8B)),
+    Demo(Screen.FLOATING_MENU, "➕", "Floating Menu", "A button that splits into a drop for each action", Color(0xFFAD7CF0)),
     Demo(Screen.PERFORMANCE, "⏱️", "Performance Test", "Measures what each quality level costs on this phone", Color(0xFF26A69A))
 )
 

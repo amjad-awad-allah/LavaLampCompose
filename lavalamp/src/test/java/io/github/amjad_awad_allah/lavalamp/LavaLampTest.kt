@@ -122,7 +122,8 @@ class LavaLampTest {
     @Test
     fun `blobs grow with the screen density`() {
         fun litPixels(density: Float): Double {
-            val counts = List(6) {
+            // Sizes and places are random, so it takes many lamps for a steady average
+            val counts = List(40) {
                 val state = LavaLampState(initiallyPaused = true)
                 content = {
                     CompositionLocalProvider(LocalDensity provides Density(density)) {

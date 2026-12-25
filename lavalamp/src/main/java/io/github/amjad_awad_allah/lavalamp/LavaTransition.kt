@@ -237,7 +237,7 @@ private fun Liquid(holder: LavaTransitionHolder<*>, colors: List<Color>, modifie
 }
 
 /** Color of a horizontal gradient through [colors] at [fraction] of its width. */
-private fun colorAt(colors: List<Color>, fraction: Float): Color {
+internal fun colorAt(colors: List<Color>, fraction: Float): Color {
     val place = fraction.coerceIn(0f, 1f) * (colors.size - 1)
     val index = place.toInt().coerceAtMost((colors.size - 2).coerceAtLeast(0))
     return lerp(colors[index], colors[(index + 1).coerceAtMost(colors.lastIndex)], place - index)

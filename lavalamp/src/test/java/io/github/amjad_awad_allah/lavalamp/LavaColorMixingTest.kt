@@ -1,10 +1,13 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import android.os.Looper
 import androidx.compose.ui.graphics.Color
+import org.junit.After
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Mixing converts colors with Android's own functions, which the plain unit tests do not have. */
@@ -12,6 +15,13 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class LavaColorMixingTest {
     private val frame = 1f / 60f
+
+    /**
+     * The simulation writes to Compose state, which posts a message to the main thread. Robolectric would throw it away
+     * after the test, and Compose would wait for it in the tests of all later classes, until they time out.
+     */
+    @After
+    fun finishMainThread() = shadowOf(Looper.getMainLooper()).idle()
 
     @Test
     fun `recoloring to the current colors does not hold up mixing`() {

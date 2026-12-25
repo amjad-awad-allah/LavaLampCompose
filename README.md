@@ -104,7 +104,7 @@ To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors).
 ## Key Features
 
 - 💧 **Viscous Fluid Dynamics**: Organic metaballs that wander on paths of their own, meet, melt together, and part again, driven by buoyancy, SPH-style soft repulsion, and light cohesion.
-- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaSwitch`, `LavaSlider`, `LavaNavigationBar`, `LavaPullToRefresh`, and `LavaTransition` between screens.
+- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaSwitch`, `LavaSlider`, `LavaNavigationBar`, `LavaSplitChoice`, `LavaFloatingMenu`, `LavaPinField`, `LavaPullToRefresh`, and `LavaTransition` between screens.
 - 🎨 **Theme Colors**: Seven presets, or the colors of your own light or dark theme, with smooth changes between them.
 - 🎛️ **Control from Code**: Pause and resume the lamp, add blobs, shake it, or start over.
 - 🔋 **Adaptive Quality**: Saves energy in battery saver mode, on a hot device, and when frames are late.
@@ -205,6 +205,65 @@ LavaNavigationBar(
 - `LavaNavigationBarDefaults.colors(palette, container)` keeps all items readable. Pass the surface color of your theme as the `container`.
 
 The switch, the slider, and the navigation bar only draw frames while the liquid moves. `reducedMotion = true` keeps the drop from stretching and swinging, "Remove animations" in the system settings makes it change places at once, and on API 30 and lower it has a plain edge.
+
+### Split Choice
+
+For a choice that must not happen by accident, such as answering or declining a call.
+
+```kotlin
+var choice by remember { mutableStateOf<LavaSplitSide?>(null) }
+
+LavaSplitChoice(
+    choice = choice,
+    onChoose = { choice = it },
+    modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(36.dp)),
+    start = { contentColor -> Text("Answer", color = contentColor) },
+    end = { contentColor -> Text("Decline", color = contentColor) }
+)
+```
+
+- Two liquids flow side by side. Dragging from one side towards the other pulls out a drop. When it touches the other liquid, both melt together and the chosen one floods the rest.
+- Letting go earlier pulls the drop back, and a tap only moves the liquid.
+- Set `choice` back to `null` to ask again.
+- `LavaSplitChoiceDefaults.colors(start, end)` keeps the content readable on any two palettes.
+- Both sides are buttons for keyboards and screen readers, which need no dragging.
+- `reducedMotion = true` calms the liquid. With "Remove animations" in the system settings it stands still, but still follows the finger.
+- It is a component for your own screens. Only the default phone app can replace the system's call screen.
+
+### Floating Menu
+
+```kotlin
+var isOpen by remember { mutableStateOf(false) }
+
+LavaFloatingMenu(
+    isExpanded = isOpen,
+    onExpandedChange = { isOpen = it },
+    itemCount = actions.size,
+    onItemClick = { index -> actions[index].run() },
+    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+    item = { index, contentColor -> Icon(actions[index].icon, actions[index].name, tint = contentColor) }
+) { contentColor ->
+    Icon(Icons.Default.Add, "More actions", tint = contentColor)
+}
+```
+
+- The drops leave the button one after the other, and flow back into it. Works best with two to five.
+- It always takes the space of the open menu, but touches between the drops reach what is behind it.
+- The button, an action, and the Escape key close it. For the back gesture, add a `BackHandler(enabled = isOpen)`.
+- It takes its colors from `LavaButtonDefaults.colors(palette)`, which keeps the icons readable.
+- `reducedMotion = true` keeps the drops from stretching and swinging, and "Remove animations" in the system settings shows them at once.
+
+### PIN Field
+
+```kotlin
+LavaPinField(value = pin, onValueChange = { pin = it }, isError = isWrong)
+LavaPinField(value = code, onValueChange = { code = it }, length = 6, showDigits = true)
+```
+
+- A drop falls and splashes with each digit. A complete code melts together, and a wrong one falls apart and shakes.
+- It is a real text field: it opens the number keyboard, takes pasted codes, and accepts digits of any language. `onValueChange` only gets the digits 0 to 9.
+- Screen readers treat it as a password unless `showDigits` is set. Name it with `Modifier.semantics { contentDescription = "PIN" }`.
+- `reducedMotion = true` lets the drops grow in place without falling or shaking, and "Remove animations" in the system settings shows them at once.
 
 ### Pull to Refresh
 
@@ -711,6 +770,9 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 
 ### [v3.2.0] - Unreleased
 - **Liquid controls**: `LavaSwitch`, `LavaSlider`, and `LavaNavigationBar`.
+- **Split choice**: `LavaSplitChoice` decides between two things, such as answering or declining a call, by pulling a drop of one liquid into the other.
+- **Floating menu**: `LavaFloatingMenu` splits into a drop for each action.
+- **PIN field**: a drop falls into `LavaPinField` with each digit.
 
 ### [v3.1.0] - Unreleased
 - **Screen transition**: `LavaTransition` changes from one screen to the next behind a wave of liquid.

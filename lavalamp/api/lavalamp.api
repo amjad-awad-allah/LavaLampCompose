@@ -145,6 +145,10 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaContainerMode : java/
 	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaFloatingMenuKt {
+	public static final fun LavaFloatingMenu (ZLkotlin/jvm/functions/Function1;ILkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lio/github/amjad_awad_allah/lavalamp/LavaButtonColors;ZLkotlin/jvm/functions/Function5;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaFluidImage {
 	public static final field $stable I
 	public fun <init> (Landroidx/compose/ui/graphics/ImageBitmap;FZ)V
@@ -360,6 +364,17 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaPinFieldDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaPinFieldDefaults;
+	public final fun getColors ()Ljava/util/List;
+	public final fun getErrorColor-0d7_KjU ()J
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaPinFieldKt {
+	public static final fun LavaPinField-zILrveg (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;IZZZLjava/util/List;JLandroidx/compose/foundation/text/KeyboardOptions;Landroidx/compose/foundation/text/KeyboardActions;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;III)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaPullToRefreshDefaults {
 	public static final field $stable I
 	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaPullToRefreshDefaults;
@@ -413,6 +428,38 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaSliderDefaults {
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaSliderKt {
 	public static final fun LavaSlider-pX9LQoI (FLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;Ljava/util/List;JZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors {
+	public static final field $stable I
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnd ()Ljava/util/List;
+	public final fun getEndContent-0d7_KjU ()J
+	public final fun getStart ()Ljava/util/List;
+	public final fun getStartContent-0d7_KjU ()J
+	public fun hashCode ()I
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults;
+	public final fun colors-0YGnOg8 (Ljava/util/List;Ljava/util/List;JJ)Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;
+	public static synthetic fun colors-0YGnOg8$default (Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults;Ljava/util/List;Ljava/util/List;JJILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;
+	public final fun getEndColors ()Ljava/util/List;
+	public final fun getStartColors ()Ljava/util/List;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceKt {
+	public static final fun LavaSplitChoice (Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;ZLkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSplitSide : java/lang/Enum {
+	public static final field END Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;
+	public static final field START Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;
+	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaSwitchDefaults {

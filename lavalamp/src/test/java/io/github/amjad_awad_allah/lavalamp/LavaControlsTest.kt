@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -233,23 +232,15 @@ class LavaControlsTest {
     fun `an item takes its selected color when the liquid arrives, not before`() {
         var tab by mutableIntStateOf(0)
         val colors = LavaNavigationBarDefaults.colors()
-        var last = Color.Unspecified
-        rule.mainClock.autoAdvance = false
+        val seen = mutableListOf<Color>()
         rule.setContent {
             LavaNavigationBar(tab, 4, { tab = it }, colors = colors) { index, color ->
-                if (index == 3) last = color
+                if (index == 3 && tab == 3) seen += color
                 BasicText("Tab $index")
             }
         }
-        tab = 3
-        Snapshot.sendApplyNotifications()
-        repeat(3) { rule.mainClock.advanceTimeByFrame() }
-        assertEquals(colors.content, last)
-        rule.mainClock.advanceTimeBy(2000)
-        assertEquals(colors.selectedContent, last)
-        // State changes that are still waiting at the end would keep Compose busy in the tests after this one
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
+        rule.onNodeWithText("Tab 3").performClick()
+        rule.runOnIdle { assertEquals(listOf(colors.content, colors.selectedContent), seen.distinct()) }
     }
 
     @Test
