@@ -151,10 +151,8 @@ fun LavaLamp(
     )
     LavaFrameLoop(simulation, targetFps)
 
-    // The shader is compiled once; the effect is rebuilt when one of its inputs changes
-    val shader = remember(shaderConfig.enabled) { LavaMetaballEffect.createShader(shaderConfig) }
-    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null, shader) {
-        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity), shaderConfig, shader) else null
+    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null) {
+        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity), shaderConfig) else null
     }
 
     // The presets are tuned to glow where blobs overlap. Theme colors have to stay recognizable instead, and would

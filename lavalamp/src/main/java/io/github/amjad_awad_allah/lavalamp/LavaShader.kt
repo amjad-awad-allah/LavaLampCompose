@@ -15,6 +15,8 @@ internal const val AGSL_SHADER = """
     uniform float3 lightColor;
     uniform float specularIntensity;
     uniform float specularPower;
+    uniform float sampleStep;
+    uniform float slopeScale;
 
     half4 main(float2 coord) {
         half4 color = inputShader.eval(coord);
@@ -28,13 +30,13 @@ internal const val AGSL_SHADER = """
         float3 fluidColor = color.rgb / max(color.a, 0.0001);
         color.rgb = clamp(fluidColor, 0.0, 1.0);
         
-        float delta = 2.0; 
+        float delta = sampleStep;
         float a_left  = inputShader.eval(coord + float2(-delta, 0.0)).a;
         float a_right = inputShader.eval(coord + float2(delta, 0.0)).a;
         float a_up    = inputShader.eval(coord + float2(0.0, -delta)).a;
         float a_down  = inputShader.eval(coord + float2(0.0, delta)).a;
         
-        float3 normal = normalize(float3(a_left - a_right, a_up - a_down, 0.15));
+        float3 normal = normalize(float3((a_left - a_right) * slopeScale, (a_up - a_down) * slopeScale, 0.15));
         
         float2 refractedCoord = coord + normal.xy * refractionStrength;
         half4 refractedColor = inputShader.eval(refractedCoord);

@@ -147,6 +147,18 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaLampStyle : java/lang
 	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaLampStyle;
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaLoadingIndicatorDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaLoadingIndicatorDefaults;
+	public final fun getColors ()Ljava/util/List;
+	public final fun trackColor-vNxB06k (Ljava/util/List;)J
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaLoadingIndicatorKt {
+	public static final fun LavaLoadingIndicator (Landroidx/compose/ui/Modifier;Ljava/util/List;ZLandroidx/compose/runtime/Composer;II)V
+	public static final fun LavaLoadingIndicator-uDo3WH8 (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/util/List;JZLandroidx/compose/runtime/Composer;II)V
+}
+
 public abstract interface class io/github/amjad_awad_allah/lavalamp/LavaMode {
 }
 

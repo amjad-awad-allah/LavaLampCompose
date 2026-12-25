@@ -168,17 +168,24 @@ internal object LavaRenderer {
             abs(color.alpha - cached.alpha) > 0.015f
         if (needsNewBrush) {
             blob.cachedBrushColor = color
-            blob.cachedBrush = Brush.radialGradient(
-                0.0f to color,
-                0.6f to color.copy(alpha = 0.7f),
-                1.0f to Color.Transparent,
-                center = Offset.Zero,
-                radius = 1f
-            )
+            blob.cachedBrush = blobBrush(color)
         }
-        val brush = blob.cachedBrush ?: return
+        drawBlob(blob.cachedBrush ?: return, blob.x, blob.y, radius, blendMode)
+    }
+
+    /** Fill of a single blob with radius 1 around the origin. Its soft edge is what lets blobs melt together. */
+    fun blobBrush(color: Color): Brush = Brush.radialGradient(
+        0.0f to color,
+        0.6f to color.copy(alpha = 0.7f),
+        1.0f to Color.Transparent,
+        center = Offset.Zero,
+        radius = 1f
+    )
+
+    /** Draws a [blobBrush] at the given place and size. */
+    fun DrawScope.drawBlob(brush: Brush, x: Float, y: Float, radius: Float, blendMode: BlendMode = BlendMode.SrcOver) {
         withTransform({
-            translate(blob.x, blob.y)
+            translate(x, y)
             scale(radius, radius, pivot = Offset.Zero)
         }) {
             drawCircle(brush = brush, radius = 1f, center = Offset.Zero, blendMode = blendMode)

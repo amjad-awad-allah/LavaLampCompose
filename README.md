@@ -17,6 +17,7 @@
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Key Features](#key-features)
+- [Ready-Made Components](#ready-made-components)
 - [Configuration & API Reference](#configuration--api-reference)
   - [LavaLamp Parameters](#lavalamp-parameters)
   - [Presets & Enums](#presets--enums)
@@ -100,6 +101,23 @@ fun SimpleLavaScreen() {
 - ✨ **Ambient Micro-Particles**: Floating glowing dust layer that drifts with convection, gravity, and fluid drag.
 - ♿ **Reduced Motion Support**: Dampens fluid speed, disables rapid scale breathing, and suppresses shake splitting for users with motion sensitivity.
 - 🔋 **Lifecycle Aware**: Physics execution and sensor listeners pause automatically when the app is backgrounded.
+
+---
+
+## Ready-Made Components
+
+### Loading Indicator
+
+```kotlin
+LavaLoadingIndicator()                          // Unknown duration
+LavaLoadingIndicator(progress = { uploaded })   // From 0f to 1f
+```
+
+- 48 dp by default and usable from 24 dp; change it with `Modifier.size()`.
+- `colors` takes any list of colors, for example `listOf(scheme.primary, scheme.tertiary, scheme.secondary)`.
+- Screen readers announce the loading state and the progress.
+- `reducedMotion = true` calms the motion, and "Remove animations" in the system settings stops it.
+- On API 30 and lower the drops overlap softly instead of melting together.
 
 ---
 
@@ -509,6 +527,7 @@ The repository includes a companion showcase application in the `app` module dem
 ## Changelog
 
 ### [v2.7.0] - Unreleased
+- **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
 - **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
 - **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
 - **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.

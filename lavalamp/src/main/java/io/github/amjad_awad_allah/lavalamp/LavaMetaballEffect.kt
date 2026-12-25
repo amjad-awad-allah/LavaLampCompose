@@ -11,14 +11,27 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 /**
  * How strongly neighboring blobs melt together: they are blurred by [blurRadius] pixels, then everything below an
  * alpha threshold is cut away. The shader takes the threshold directly, the API 31 color matrix as a steep ramp.
+ *
+ * @param scale size of the blobs relative to those of a [LavaLamp]. Keeps the light and refraction in proportion.
  */
 internal data class LavaMelt(
     val blurRadius: Float,
     val shaderThreshold: Float,
     val rampSlope: Float,
-    val rampOffset: Float
+    val rampOffset: Float,
+    val scale: Float = 1f
 ) {
     companion object {
+        /** Typical blob radius of a [LavaLamp] in pixels, which the values below are tuned for. */
+        private const val REFERENCE_RADIUS = 82.5f
+
+        /** Melts blobs of any size the way [LavaViscosity.STANDARD] melts those of a [LavaLamp]. */
+        fun forBlobRadius(radius: Float): LavaMelt {
+            val scale = radius / REFERENCE_RADIUS
+            val standard = of(LavaViscosity.STANDARD)
+            return standard.copy(blurRadius = standard.blurRadius * scale, scale = scale)
+        }
+
         fun of(viscosity: LavaViscosity): LavaMelt = when (viscosity) {
             LavaViscosity.WATER -> LavaMelt(18f, 0.21f, 70f, -3500f)
             LavaViscosity.STANDARD -> LavaMelt(32f, 0.20f, 45f, -2250f)
@@ -36,22 +49,21 @@ internal object LavaMetaballEffect {
      */
     var allowOnEmulator = false
 
-    /** Compiles the refraction shader, or returns null if it is disabled or the device is older than API 33. */
-    fun createShader(shaderConfig: LavaShaderConfig): RuntimeShader? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderConfig.enabled) RuntimeShader(AGSL_SHADER) else null
+    /** Compiled once for the whole app. Effects copy the uniforms on creation, so they can share it. */
+    @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private val shader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(AGSL_SHADER) }
 
     /**
-     * @param shader from [createShader]; without it, blobs are melted but not refracted.
      * @return the effect for the blob layer, or null if this device draws plain circles. It holds a snapshot of
-     * its inputs, so a change of [melt] or [shaderConfig] needs a new one.
+     * its inputs, so a change of [melt] or [shaderConfig] needs a new one. Must be called on the main thread.
      */
-    fun create(melt: LavaMelt, shaderConfig: LavaShaderConfig, shader: RuntimeShader?): RenderEffect? {
+    fun create(melt: LavaMelt, shaderConfig: LavaShaderConfig): RenderEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         if (isEmulator() && !allowOnEmulator) return null
 
         val blur = android.graphics.RenderEffect.createBlurEffect(melt.blurRadius, melt.blurRadius, Shader.TileMode.CLAMP)
-        val cut = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
-            refraction(melt, shaderConfig, shader)
+        val cut = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderConfig.enabled) {
+            refraction(melt, shaderConfig)
         } else {
             alphaRamp(melt)
         }
@@ -59,18 +71,20 @@ internal object LavaMetaballEffect {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun refraction(
-        melt: LavaMelt,
-        config: LavaShaderConfig,
-        shader: RuntimeShader
-    ): android.graphics.RenderEffect {
+    private fun refraction(melt: LavaMelt, config: LavaShaderConfig): android.graphics.RenderEffect {
+        // The surface slope is measured over 2 px on a full-size blob. Smaller ones cannot be sampled in between
+        // pixels, so they are measured over a whole pixel and the difference is scaled back.
+        val idealStep = 2f * melt.scale
+        val sampleStep = idealStep.coerceAtLeast(1f)
         shader.apply {
             setFloatUniform("threshold", melt.shaderThreshold)
-            setFloatUniform("refractionStrength", config.refractionStrength)
+            setFloatUniform("refractionStrength", config.refractionStrength * melt.scale)
             setFloatUniform("lightDir", config.lightDirectionX, config.lightDirectionY, 0.7f)
             setFloatUniform("lightColor", 1.0f, 1.0f, 1.0f)
             setFloatUniform("specularIntensity", config.specularIntensity)
             setFloatUniform("specularPower", config.specularPower)
+            setFloatUniform("sampleStep", sampleStep)
+            setFloatUniform("slopeScale", idealStep / sampleStep)
         }
         return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "inputShader")
     }
@@ -94,4 +108,18 @@ internal object LavaMetaballEffect {
             Build.MODEL.contains("Android SDK built for x86") ||
             Build.BRAND.contains("generic") ||
             Build.DEVICE.contains("generic")
+}
+
+/** Keeps the effect for blobs whose size follows the layout, rebuilding it only when that size changes. */
+internal class LavaEffectCache(private val shaderConfig: LavaShaderConfig) {
+    private var radius = 0f
+    private var effect: RenderEffect? = null
+
+    fun forBlobRadius(blobRadius: Float): RenderEffect? {
+        if (blobRadius != radius && blobRadius > 0f) {
+            radius = blobRadius
+            effect = LavaMetaballEffect.create(LavaMelt.forBlobRadius(blobRadius), shaderConfig)
+        }
+        return effect
+    }
 }
