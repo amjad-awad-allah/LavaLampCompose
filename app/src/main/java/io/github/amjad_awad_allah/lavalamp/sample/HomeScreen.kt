@@ -66,7 +66,8 @@ private val Sections = listOf(
             Demo(Screen.SWITCHES, "🎛️", "Switches and Sliders", "Control the lamps in four rooms", "LavaSwitch, LavaSlider, LavaNavigationBar"),
             Demo(Screen.FLOATING_MENU, "➕", "Floating Menu", "One button that splits into a drop for each action", "LavaFloatingMenu"),
             Demo(Screen.PULL_TO_REFRESH, "💧", "Pull to Refresh", "Pull a drop off the edge of a list to reload it", "LavaPullToRefresh"),
-            Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", "LavaTransition")
+            Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", "LavaTransition"),
+            Demo(Screen.LOGO, "✨", "Liquid Logo", "Drops gather to form an icon, and melt again", "LavaLogo")
         )
     ),
     Section(

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 enum class Screen {
     HOME,
     MUSIC, LOGIN, INCOMING_CALL, PIN,
-    COMPONENTS, SWITCHES, FLOATING_MENU, PULL_TO_REFRESH, TRANSITION,
+    COMPONENTS, SWITCHES, FLOATING_MENU, PULL_TO_REFRESH, TRANSITION, LOGO,
     LAMP_DESIGNER, LIQUID_IMAGES, PERFORMANCE
 }
 
@@ -61,6 +61,7 @@ fun SampleApp() {
                 Screen.FLOATING_MENU -> FloatingMenuScreen(onBack)
                 Screen.PULL_TO_REFRESH -> PullToRefreshScreen(onBack)
                 Screen.TRANSITION -> TransitionScreen(onBack)
+                Screen.LOGO -> LogoScreen(onBack)
                 Screen.LAMP_DESIGNER -> LampDesignerScreen(onBack)
                 Screen.LIQUID_IMAGES -> LiquidImagesScreen(onBack)
                 Screen.PERFORMANCE -> PerformanceScreen(onBack)

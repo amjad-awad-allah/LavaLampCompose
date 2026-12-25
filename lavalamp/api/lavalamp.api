@@ -256,6 +256,17 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaLoadingIndicatorKt {
 	public static final fun LavaLoadingIndicator-uDo3WH8 (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Ljava/util/List;JZLandroidx/compose/runtime/Composer;II)V
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaLogoDefaults {
+	public static final field $stable I
+	public static final field BlobCount I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaLogoDefaults;
+	public final fun getColors ()Ljava/util/List;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaLogoKt {
+	public static final fun LavaLogo (Landroidx/compose/ui/graphics/painter/Painter;Ljava/lang/String;ZLandroidx/compose/ui/Modifier;Ljava/util/List;IZLandroidx/compose/runtime/Composer;II)V
+}
+
 public abstract interface class io/github/amjad_awad_allah/lavalamp/LavaMode {
 }
 

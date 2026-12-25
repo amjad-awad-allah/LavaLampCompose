@@ -104,7 +104,7 @@ To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors).
 ## Key Features
 
 - 💧 **Viscous Fluid Dynamics**: Organic metaballs that wander on paths of their own, meet, melt together, and part again, driven by buoyancy, SPH-style soft repulsion, and light cohesion.
-- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaSwitch`, `LavaSlider`, `LavaNavigationBar`, `LavaSplitChoice`, `LavaFloatingMenu`, `LavaPinField`, `LavaPullToRefresh`, and `LavaTransition` between screens.
+- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaSwitch`, `LavaSlider`, `LavaNavigationBar`, `LavaSplitChoice`, `LavaFloatingMenu`, `LavaPinField`, `LavaPullToRefresh`, `LavaLogo`, and `LavaTransition` between screens.
 - 🎨 **Theme Colors**: Seven presets, or the colors of your own light or dark theme, with smooth changes between them.
 - 🎛️ **Control from Code**: Pause and resume the lamp, add blobs, shake it, or start over.
 - 🔋 **Adaptive Quality**: Saves energy in battery saver mode, on a hot device, and when frames are late.
@@ -253,6 +253,25 @@ LavaFloatingMenu(
 - The button, an action, and the Escape key close it. For the back gesture, add a `BackHandler(enabled = isOpen)`.
 - It takes its colors from `LavaButtonDefaults.colors(palette)`, which keeps the icons readable.
 - `reducedMotion = true` keeps the drops from stretching and swinging, and "Remove animations" in the system settings shows them at once.
+
+### Logo
+
+```kotlin
+var isFormed by remember { mutableStateOf(false) }
+
+LavaLogo(
+    painter = painterResource(R.drawable.logo),
+    contentDescription = "Acme",
+    isFormed = isFormed,
+    modifier = Modifier.size(200.dp)
+)
+```
+
+- Blobs drift about, gather to form the picture while `isFormed` is true, and melt again.
+- Only the transparency of the picture counts, so use a vector or an image without a background. The finished shape has its exact outline, filled with flowing `colors`.
+- A new `painter` lets the blobs melt first and then gather in the new shape.
+- `blobCount` goes up to 40. More blobs follow fine shapes better on the way.
+- `reducedMotion = true` calms the blobs and lets the finished shape stand still. With "Remove animations" in the system settings it appears at once.
 
 ### PIN Field
 

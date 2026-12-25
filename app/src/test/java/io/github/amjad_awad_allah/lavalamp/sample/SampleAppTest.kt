@@ -4,6 +4,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -108,6 +110,19 @@ class SampleAppTest {
     }
 
     @Test
+    fun `picking an icon forms it, and a tap melts it`() {
+        scrollTo("Liquid Logo")
+        rule.onNodeWithText("Liquid Logo").performClick()
+        frames(40)
+        rule.onNodeWithText("Star").performClick()
+        frames(5)
+        rule.onNodeWithText("Star").assertIsSelected()
+        rule.onNodeWithContentDescription("Star").assertIsOn().performClick()
+        frames(5)
+        rule.onNodeWithContentDescription("Star").assertIsOff()
+    }
+
+    @Test
     fun `a preset changes the lamp`() {
         rule.onNodeWithText("Honey").performClick()
         frames(5)
@@ -158,7 +173,7 @@ class SampleAppTest {
     private companion object {
         val DEMOS = listOf(
             "Music Player", "Sign In", "Incoming Call", "PIN Lock",
-            "Button, Card, and Loading", "Switches and Sliders", "Floating Menu", "Pull to Refresh", "Screen Transition",
+            "Button, Card, and Loading", "Switches and Sliders", "Floating Menu", "Pull to Refresh", "Screen Transition", "Liquid Logo",
             "Lamp Designer", "Liquid Images", "Performance Test"
         )
     }
