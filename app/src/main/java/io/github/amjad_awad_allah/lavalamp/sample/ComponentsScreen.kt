@@ -1,6 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp.sample
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import io.github.amjad_awad_allah.lavalamp.LavaButton
 import io.github.amjad_awad_allah.lavalamp.LavaButtonDefaults
 import io.github.amjad_awad_allah.lavalamp.LavaCard
@@ -65,6 +68,7 @@ fun ComponentsScreen(onBack: () -> Unit) {
     // null follows the theme
     var style by remember { mutableStateOf<LavaLampStyle?>(null) }
 
+    DarkSystemBarIcons(!isDark)
     MaterialTheme(colorScheme = if (isDark) darkColorScheme() else lightColorScheme()) {
         val scheme = MaterialTheme.colorScheme
         val palette = style?.colors ?: listOf(scheme.primary, scheme.tertiary, scheme.secondary)
@@ -102,6 +106,21 @@ fun ComponentsScreen(onBack: () -> Unit) {
                 Section("Loading indicator") { LoadingIndicators(palette, isCalm) }
                 Section("Button") { Buttons(palette, isCalm) }
             }
+        }
+    }
+}
+
+/** The other screens are dark and need light icons, so those come back when this one leaves. */
+@Composable
+private fun DarkSystemBarIcons(isOn: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window, isOn) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = isOn
+        controller.isAppearanceLightNavigationBars = isOn
+        onDispose {
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
         }
     }
 }
