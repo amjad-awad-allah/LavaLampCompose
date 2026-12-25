@@ -69,9 +69,11 @@ fun LampDesignerScreen(onBack: () -> Unit) {
             for (option in Topic.entries) {
                 Tab(
                     selected = topic == option,
-                    onClick = { topic = option },
-                    text = { Text(option.label, fontSize = 13.sp, maxLines = 1, softWrap = false) }
-                )
+                    onClick = { topic = option }
+                ) {
+                    // Without the side padding of the text parameter, which leaves too little room on a narrow screen
+                    Text(option.label, Modifier.padding(vertical = 14.dp), fontSize = 13.sp, maxLines = 1, softWrap = false)
+                }
             }
         }
         // Each topic starts at its top

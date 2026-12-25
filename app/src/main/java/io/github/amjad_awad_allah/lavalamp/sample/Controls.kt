@@ -81,7 +81,13 @@ fun ScreenHeader(
             Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
         }
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.semantics { heading() })
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
+            )
             Text(instruction, color = color.copy(0.75f), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
         }
         Spacer(Modifier.size(48.dp)) // As wide as the back button, to keep the title centered
@@ -134,8 +140,8 @@ fun LabeledSlider(
     onChange: (Float) -> Unit
 ) {
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            ControlLabel(label)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ControlLabel(label, Modifier.weight(1f))
             Text(valueText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         LavaSlider(
@@ -163,12 +169,13 @@ fun LabeledSwitch(
     Row(
         modifier = Modifier.fillMaxWidth().toggleable(isOn, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ControlLabel(label)
+        ControlLabel(label, Modifier.weight(1f))
         LavaSwitch(checked = isOn, onCheckedChange = null, colors = colors, reducedMotion = reducedMotion)
     }
 }
 
 @Composable
-private fun ControlLabel(text: String) = Text(text, color = LocalContentColor.current.copy(0.85f), fontSize = 14.sp)
+private fun ControlLabel(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, color = LocalContentColor.current.copy(0.85f), fontSize = 14.sp)

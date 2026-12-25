@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -67,7 +68,7 @@ fun PinScreen(onBack: () -> Unit) {
                 DemoChip("One-time code", active = !isLock) { isLock = false }
             }
             Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), // No side padding: six cells need the width of a narrow screen
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -106,7 +107,7 @@ private fun Lock() {
         readOnly = true,
         isError = isWrong
     )
-    Spacer(Modifier.height(28.dp))
+    Spacer(Modifier.height(if (isShortScreen()) 12.dp else 28.dp))
     // The keys keep their place when the lock is open, so that nothing jumps
     Box(contentAlignment = Alignment.Center) {
         NumberKeys(
@@ -154,32 +155,35 @@ private fun OneTimeCode() {
 
 @Composable
 private fun Intro(emoji: String, title: String, text: String, textColor: Color) {
-    Box(Modifier.size(64.dp).background(Color.White.copy(0.08f), CircleShape), contentAlignment = Alignment.Center) {
-        Text(emoji, fontSize = 28.sp)
+    if (!isShortScreen()) {
+        Box(Modifier.size(64.dp).background(Color.White.copy(0.08f), CircleShape), contentAlignment = Alignment.Center) {
+            Text(emoji, fontSize = 28.sp)
+        }
+        Spacer(Modifier.height(16.dp))
     }
-    Spacer(Modifier.height(16.dp))
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(4.dp))
     Text(
         text = text,
         color = textColor,
         textAlign = TextAlign.Center,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        modifier = Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }
     )
 }
 
 @Composable
 private fun NumberKeys(isEnabled: Boolean, onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     // Number keys have the same order in every language
+    val gap = if (isShortScreen()) 8.dp else 12.dp
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
             for (row in listOf(1..3, 4..6, 7..9)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     for (digit in row) NumberKey("$digit", isEnabled) { onDigit(digit) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Spacer(Modifier.size(KeySize))
+                Spacer(Modifier.size(keySize()))
                 NumberKey("0", isEnabled) { onDigit(0) }
                 NumberKey("⌫", isEnabled, Modifier.semantics { contentDescription = "Delete" }, onDelete)
             }
@@ -191,7 +195,7 @@ private fun NumberKeys(isEnabled: Boolean, onDigit: (Int) -> Unit, onDelete: () 
 private fun NumberKey(label: String, isEnabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .size(KeySize)
+            .size(keySize())
             .clip(CircleShape)
             .background(Color.White.copy(0.08f))
             .clickable(enabled = isEnabled, role = Role.Button, onClick = onClick),
@@ -201,4 +205,9 @@ private fun NumberKey(label: String, isEnabled: Boolean, modifier: Modifier = Mo
     }
 }
 
-private val KeySize = 68.dp
+/** Then all keys only fit without scrolling if they are smaller. */
+@Composable
+private fun isShortScreen() = LocalConfiguration.current.screenHeightDp < 700
+
+@Composable
+private fun keySize() = if (isShortScreen()) 54.dp else 68.dp
