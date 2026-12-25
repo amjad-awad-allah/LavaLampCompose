@@ -92,6 +92,30 @@ class LavaSplitMotionTest {
         assertTrue(LavaSplitMotion(LavaSplitSide.START).isCovered)
     }
 
+    @Test
+    fun `a slanted border leans, and still covers everything once a side is chosen`() {
+        for (side in LavaSplitSide.entries) for (slant in listOf(0.36f, -0.36f)) {
+            val slanted = LavaSplitMotion(slant = slant)
+            slanted.step(0f, isCalm = true)
+            assertEquals(slant, slanted.edge(0f, true) - slanted.edge(1f, true), 0.1f)
+            slanted.moveTo(side)
+            slanted.snapToTarget()
+            assertTrue(slanted.isCovered)
+            for (y in heights) assertTrue(if (side == LavaSplitSide.START) slanted.edge(y, true) > 1f else slanted.edge(y, true) < 0f)
+        }
+    }
+
+    @Test
+    fun `the surface is lowest where the liquids meet, and never leaves the component`() {
+        val slanted = LavaSplitMotion(slant = 0.36f)
+        repeat(300) {
+            slanted.step(1 / 60f, isCalm = false)
+            val surface = heights.map { x -> slanted.surface(x, 0.2f) }
+            assertTrue(surface.min() >= 0f)
+            assertEquals(slanted.edge(0.2f, true), heights[surface.indexOf(surface.max())], 0.15f)
+        }
+    }
+
     private class Drop(val x: Float, val y: Float, val radius: Float, val side: LavaSplitSide)
 
     private fun drops() = buildList { motion.forEachDrop { x, y, radius, side -> add(Drop(x, y, radius, side)) } }

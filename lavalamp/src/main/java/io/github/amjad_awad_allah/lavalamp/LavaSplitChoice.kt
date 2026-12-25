@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -102,11 +103,14 @@ class LavaSplitChoiceColors(start: List<Color>, end: List<Color>, val startConte
 
 /** Default values of [LavaSplitChoice]. */
 object LavaSplitChoiceDefaults {
-    /** Greens, for yes. */
-    val StartColors: List<Color> = listOf(Color(0xFF00D563), Color(0xFF1DE9B6), Color(0xFF69F0AE))
+    /** Soft mint, for yes. */
+    val StartColors: List<Color> = listOf(Color(0xFF4FD1A5), Color(0xFF8CEBCB), Color(0xFF35BFA3))
 
-    /** Reds, for no. */
-    val EndColors: List<Color> = listOf(Color(0xFFD3003F), Color(0xFFC2185B), Color(0xFFE02020))
+    /** Warm coral, for no. */
+    val EndColors: List<Color> = listOf(Color(0xFFFF8A80), Color(0xFFFFB199), Color(0xFFF76C7C))
+
+    /** Leans the border, by about 20 degrees if the component is as high as it is wide. */
+    const val Slant: Float = 0.36f
 
     /**
      * Builds colors from a palette for each side. They are darkened or lightened as far as needed for the content to
@@ -156,6 +160,10 @@ object LavaSplitChoiceDefaults {
  * liquid flows back if [choice] stays the same.
  * @param modifier Size and place. Use `Modifier.clip` for rounded corners.
  * @param colors See [LavaSplitChoiceDefaults.colors] for legible colors from two palettes.
+ * @param slant How much further towards the end side the border is at the top than at the bottom, in widths of the
+ * component. 0 for an upright one, negative to lean the other way.
+ * @param surfaceDip Gives the liquids a surface of their own instead of filling the space to the top. It slopes down from
+ * both ends to where the liquids meet, by this many widths of the component. 0 for no surface.
  * @param reducedMotion Calms the liquid, for users who are sensitive to motion. It stands still, and still follows the
  * finger, if animations are turned off in the system settings.
  * @param start Icon and label of the start side, one below the other. Receives the color to draw them in. Screen
@@ -168,11 +176,13 @@ fun LavaSplitChoice(
     onChoose: (LavaSplitSide) -> Unit,
     modifier: Modifier = Modifier,
     colors: LavaSplitChoiceColors = LavaSplitChoiceDefaults.colors(),
+    slant: Float = LavaSplitChoiceDefaults.Slant,
+    surfaceDip: Float = 0f,
     reducedMotion: Boolean = false,
     start: @Composable ColumnScope.(contentColor: Color) -> Unit,
     end: @Composable ColumnScope.(contentColor: Color) -> Unit
 ) {
-    val motion = remember { LavaSplitMotion(choice) }
+    val motion = remember(slant) { LavaSplitMotion(choice, slant) }
     val isMirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     val currentChoice by rememberUpdatedState(choice)
     val currentOnChoose by rememberUpdatedState(onChoose)
@@ -192,7 +202,8 @@ fun LavaSplitChoice(
                     val down = awaitFirstDown()
                     if (currentChoice != null) return@awaitEachGesture
                     val unit = size.width.coerceAtLeast(1).toFloat()
-                    val isLeft = down.position.x < size.width / 2f
+                    val border = motion.edge(down.position.y / unit, true)
+                    val isLeft = down.position.x / unit < if (isMirrored) 1f - border else border
                     val towardsOther = if (isLeft) 1f else -1f
                     motion.press(if (isLeft != isMirrored) LavaSplitSide.START else LavaSplitSide.END, down.position.y / unit)
                     try {
@@ -224,7 +235,7 @@ fun LavaSplitChoice(
                 }
             }
     ) {
-        Liquids(motion, colors, Modifier.matchParentSize())
+        Liquids(motion, colors, Modifier.matchParentSize().then(if (surfaceDip > 0f) Modifier.liquidSurface(motion, surfaceDip) else Modifier))
         Row(Modifier.matchParentSize()) {
             Side(motion, LavaSplitSide.START, choice, isMirrored, choose, colors.startContent, start)
             Side(motion, LavaSplitSide.END, choice, isMirrored, choose, colors.endContent, end)
@@ -362,6 +373,27 @@ private fun Liquids(motion: LavaSplitMotion, colors: LavaSplitChoiceColors, modi
     )
 }
 
+/** Cuts the liquids off at their surface, and puts a light on it. */
+private fun Modifier.liquidSurface(motion: LavaSplitMotion, dip: Float) = drawWithCache {
+    val outline = Path()
+    val shine = Stroke(3.dp.toPx())
+    onDrawWithContent {
+        @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
+        outline.rewind()
+        outline.moveTo(-size.width, 2f * size.height)
+        for (i in -2..SURFACE_SEGMENTS + 2) {
+            val x = i / SURFACE_SEGMENTS.toFloat()
+            outline.lineTo(x * size.width, motion.surface(if (layoutDirection == LayoutDirection.Rtl) 1f - x else x, dip) * size.width)
+        }
+        outline.lineTo(2f * size.width, 2f * size.height)
+        outline.close()
+        clipPath(outline) {
+            this@onDrawWithContent.drawContent()
+            drawPath(outline, Color.White.copy(alpha = 0.35f), style = shine)
+        }
+    }
+}
+
 private class LavaSplitLiquid(colors: List<Color>, val middle: Float, size: Size) {
     val body: Brush = Brush.verticalGradient(listOf(colors[0], colors[2 % colors.size]), endY = size.height)
     val currents: List<Brush> = List(CURRENTS) {
@@ -408,6 +440,7 @@ private fun Color.lit() = Color(
     blue = (blue * 1.4f + 0.06f).coerceAtMost(1f)
 )
 
+private const val SURFACE_SEGMENTS = 48
 private const val CURRENTS = 3
 private const val SEGMENTS_PER_WIDTH = 60
 private const val MIN_SEGMENTS = 40

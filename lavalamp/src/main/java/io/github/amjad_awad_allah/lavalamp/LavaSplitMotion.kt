@@ -10,10 +10,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The border between the two liquids of a [LavaSplitChoice], which touch each other everywhere. All lengths are in widths of the component, with the
- * start side on the left. Pulls to the right belong to the start side and are positive.
+ * The border between the two liquids of a [LavaSplitChoice], which touch each other everywhere. All
+ * lengths are in widths of the component, with the start side on the left. Pulls to the right belong to the start side
+ * and are positive.
+ *
+ * @param slant how much further to the right the border is at the top than at the bottom.
  */
-internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
+internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null, private val slant: Float = 0f) {
     /** Seconds of motion so far, for everything that flows by itself. */
     var time = 0f
         private set
@@ -162,6 +165,20 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         return border(y) + reach * bell(y - pullY, DROP_RADIUS * 1.15f) - aside
     }
 
+    /**
+     * Height of the surface of both liquids at [x], measured from the top. It slopes from both ends to the place where the
+     * liquids meet.
+     *
+     * @param dip how much lower it is there.
+     */
+    fun surface(x: Float, dip: Float): Float {
+        val meeting = 0.5f + slant * 0.4f
+        val away = (x - meeting) / if (x < meeting) meeting else 1f - meeting
+        val slope = 1f - (sqrt(away * away + ROUNDING * ROUNDING) - ROUNDING) / (sqrt(1f + ROUNDING * ROUNDING) - ROUNDING)
+        val waves = 0.010f * sin(x * 7f + time * 1.3f) + 0.006f * sin(x * 15f - time * 1.9f + 1f)
+        return SURFACE_MARGIN + dip * slope + waves * (1f + abs(levelVelocity))
+    }
+
     /** Radius of the drop at the end of the pull. */
     val dropRadius: Float get() = DROP_RADIUS * smooth(abs(pull) / DROP_RADIUS)
 
@@ -208,8 +225,8 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
                 val rise = smooth((mixTime - start) / 0.35f)
                 val fall = 1f - smooth((mixTime - start - 0.75f) / 0.85f)
                 val away = 0.08f + 0.40f * ((i * 0.618f) % 1f) // From the middle into the side that loses
-                val x = 0.5f + chosen.direction * (away + 0.1f * mixTime) + 0.03f * sin(time * 2f + i)
                 val y = ((i * 0.381f + 0.12f) % 1f) * middleY * 2f + 0.03f * sin(time * 2.4f + i * 1.9f)
+                val x = 0.5f + lean(y) + chosen.direction * (away + 0.1f * mixTime) + 0.03f * sin(time * 2f + i)
                 val radius = (0.08f + 0.05f * ((i * 0.27f) % 1f)) * rise * fall
                 if (radius > 0f) draw(x, y, radius, if (i % 2 == 0) chosen else chosen.other)
             }
@@ -247,12 +264,14 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         // The flood does not come as one wave, but in fingers
         val surge = if (isCalm || choice == null) 0f else (abs(levelVelocity) * 0.09f).coerceAtMost(0.11f)
         val fingers = sin(y * 10f + time * 1.5f) + 0.6f * sin(y * 19f - time * 2f + 0.7f)
-        return level + waves * height + surge * fingers
+        return level + lean(y) + waves * height + surge * fingers
     }
+
+    private fun lean(y: Float) = slant * (0.5f - y / (2f * middleY))
 
     private fun direction() = if (pull < 0f) -1f else 1f
 
-    private fun restingLevel() = 0.5f + (choice?.direction ?: 0f) * 0.62f
+    private fun restingLevel() = 0.5f + (choice?.direction ?: 0f) * (0.62f + abs(slant) / 2f)
 
     private fun spring(distance: Float, velocity: Float, stiffness: Float, damping: Float) =
         distance * stiffness - velocity * 2f * damping * sqrt(stiffness)
@@ -269,6 +288,12 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         private const val TRAVELLER_RADIUS = 0.062f
         private const val TRAVEL_SECONDS = 5.5f
         private const val MIX_SECONDS = 2.4f
+
+        /** Of the corner where the surface is lowest. */
+        private const val ROUNDING = 0.25f
+
+        /** Room for the waves at the top. */
+        private const val SURFACE_MARGIN = 0.03f
 
         /** How the liquids flow back above and below a drop that is pulled. */
         private const val SIDE_FLOW = 0.3f

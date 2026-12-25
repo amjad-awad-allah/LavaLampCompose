@@ -224,6 +224,7 @@ LavaSplitChoice(
 
 - Two liquids touch along a flowing border and exchange drops all the time. Dragging from one side towards the other pulls a drop into the other liquid, which flows back past it. Once it is far enough in, both liquids mix, and the chosen one floods the rest.
 - Letting go earlier pulls the drop back, and a tap only moves the liquid.
+- The border leans by `slant`. `surfaceDip = 0.2f` gives the liquids a surface at the top that slopes down to where they meet, for the lower part of a screen.
 - Set `choice` back to `null` to ask again.
 - `LavaSplitChoiceDefaults.colors(start, end)` keeps the content readable on any two palettes.
 - Both sides are buttons for keyboards and screen readers, which need no dragging.

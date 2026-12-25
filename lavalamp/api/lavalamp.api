@@ -444,6 +444,7 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors {
 public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults {
 	public static final field $stable I
 	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults;
+	public static final field Slant F
 	public final fun colors-0YGnOg8 (Ljava/util/List;Ljava/util/List;JJ)Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;
 	public static synthetic fun colors-0YGnOg8$default (Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults;Ljava/util/List;Ljava/util/List;JJILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;
 	public final fun getEndColors ()Ljava/util/List;
@@ -451,7 +452,7 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceDefaults {
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaSplitChoiceKt {
-	public static final fun LavaSplitChoice (Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;ZLkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LavaSplitChoice (Lio/github/amjad_awad_allah/lavalamp/LavaSplitSide;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lio/github/amjad_awad_allah/lavalamp/LavaSplitChoiceColors;FFZLkotlin/jvm/functions/Function4;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaSplitSide : java/lang/Enum {
