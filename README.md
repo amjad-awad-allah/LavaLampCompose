@@ -6,11 +6,23 @@
 [![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
-**LavaLamp** is a viscous fluid physics simulation library designed for **Jetpack Compose**. It provides organic fluid metaballs, 3D AGSL refraction shaders on supported Android versions, dynamic touch interaction, accelerometer tilt reactions, physical obstacle deflection, liquid image warping with spring-mass restoration, audio-reactive modulation, and ambient micro-particles. It also comes with ready-made components: a loading indicator, a button, and a card filled with the same liquid.
+**LavaLamp** is a viscous fluid physics simulation library designed for **Jetpack Compose**. It provides organic fluid metaballs, 3D AGSL refraction shaders on supported Android versions, dynamic touch interaction, accelerometer tilt reactions, physical obstacle deflection, liquid image warping with spring-mass restoration, audio-reactive modulation, and ambient micro-particles. It also comes with ready-made components filled with the same liquid, from buttons and switches to a floating menu, a logo, and a screen transition.
 
 > **Current Published Release:** `2.6.0` (Available on Maven Central)
 >
 > This page describes the upcoming version. What is new since `2.6.0` is listed in the [Changelog](#changelog) and will be available with the next release.
+
+<table align="center">
+  <tr>
+    <td align="center"><b>Lava Lamp</b><br><img src="media/features/lava-lamp.gif" width="240" alt="Blobs drift, melt together, and change their style"/></td>
+    <td align="center"><b>Split Choice</b><br><img src="media/features/incoming-call.gif" width="240" alt="A call is answered by pulling one liquid into the other"/></td>
+    <td align="center"><b>Logo</b><br><img src="media/features/liquid-logo.gif" width="240" alt="Blobs gather to form a logo and melt again"/></td>
+  </tr>
+</table>
+
+<p align="center">
+  <a href="media/features/lavalamp-demo.mp4"><b>Watch the one-minute video</b></a> · <a href="#visual-demos--showcase"><b>See every feature in motion</b></a>
+</p>
 
 ---
 
@@ -23,6 +35,15 @@
   - [Loading Indicator](#loading-indicator)
   - [Button](#button)
   - [Card](#card)
+  - [Switch](#switch)
+  - [Slider](#slider)
+  - [Navigation Bar](#navigation-bar)
+  - [Split Choice](#split-choice)
+  - [Floating Menu](#floating-menu)
+  - [Logo](#logo)
+  - [PIN Field](#pin-field)
+  - [Pull to Refresh](#pull-to-refresh)
+  - [Screen Transition](#screen-transition)
 - [Configuration & API Reference](#configuration--api-reference)
   - [LavaLamp Parameters](#lavalamp-parameters)
   - [Presets & Enums](#presets--enums)
@@ -741,37 +762,24 @@ The repository includes a sample application in the `app` module. Its home scree
 - **Components**: every ready-made component in use.
 - **Make your own**: a lamp designer that copies its code, liquid images, and a performance test.
 
-The recordings below were made with an earlier version, and some of their screens have changed since. Since 2.8, blobs are smaller and flow more freely.
+Each recording opens on its own, so this page stays light. All of them come from the sample application, and [the video](media/features/lavalamp-demo.mp4) shows most of them in one minute.
 
-### Interactive Showcases
-
-<table align="center">
-  <tr>
-    <td align="center"><b>Physics Sandbox</b><br><img src="media/interactive/physsics%20scand%20box.gif" width="240" alt="Physics Sandbox"/></td>
-    <td align="center"><b>Splash Screen</b><br><img src="media/interactive/splash%20screen.gif" width="240" alt="Splash Screen"/></td>
-    <td align="center"><b>Background Mode</b><br><img src="media/interactive/background%20mode.gif" width="240" alt="Background Mode"/></td>
-  </tr>
-</table>
-
-### Viscosity & Pulse Dynamics
-
-<p align="center">
-  <img src="media/water.gif" width="500" alt="Water Viscosity"/>
-  <br>
-  <img src="media/hony.gif" width="500" alt="Honey Viscosity"/>
-  <br>
-  <img src="media/plus.gif" width="500" alt="Pulse Effect"/>
-</p>
-
-### Chamber Modes & Gravity
-
-<p align="center">
-  <img src="media/bottel.gif" width="500" alt="Glass Bottle Mode"/>
-  <br>
-  <img src="media/revers%20gravity.gif" width="500" alt="Reverse Gravity"/>
-  <br>
-  <img src="media/zero%20gravity.gif" width="500" alt="Zero Gravity"/>
-</p>
+| Recording | What it shows | Size |
+| :--- | :--- | :--- |
+| [Lava Lamp](media/features/lava-lamp.gif) | Blobs drift, melt together, and change their style. | 5.2 MB |
+| [Lamp Designer](media/features/lamp-designer.gif) | Change the lamp while it runs. | 5.6 MB |
+| [Liquid Images](media/features/bending-picture.gif) | A picture bends like jelly and swings back. | 2.6 MB |
+| [Floating Images](media/features/floating-images.gif) | Pictures float in the lamp instead of blobs, and scatter when shaken. | 5.3 MB |
+| [Music Player](media/features/music-player.gif) | The liquid moves with the music. | 8.3 MB |
+| [Sign In](media/features/sign-in.gif) | The lamp behind a form. | 7.4 MB |
+| [Incoming Call](media/features/incoming-call.gif) | [Split Choice](#split-choice) | 5.7 MB |
+| [PIN Lock](media/features/pin-lock.gif) | [PIN Field](#pin-field) | 1.2 MB |
+| [Button, Card, and Loading](media/features/button-card-loading.gif) | [Button](#button), [Card](#card), [Loading Indicator](#loading-indicator) | 4.1 MB |
+| [Switches and Sliders](media/features/switches-and-sliders.gif) | [Switch](#switch), [Slider](#slider), [Navigation Bar](#navigation-bar) | 3.1 MB |
+| [Floating Menu](media/features/floating-menu.gif) | [Floating Menu](#floating-menu) | 0.6 MB |
+| [Liquid Logo](media/features/liquid-logo.gif) | [Logo](#logo) | 8.1 MB |
+| [Pull to Refresh](media/features/pull-to-refresh.gif) | [Pull to Refresh](#pull-to-refresh) | 2.8 MB |
+| [Screen Transition](media/features/screen-transition.gif) | [Screen Transition](#screen-transition) | 7.9 MB |
 
 ---
 
@@ -792,6 +800,9 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 ---
 
 ## Changelog
+
+### [v3.3.0] - Unreleased
+- **Logo**: `LavaLogo` gathers its blobs into the shape of a logo or an icon and melts it again.
 
 ### [v3.2.0] - Unreleased
 - **Liquid controls**: `LavaSwitch`, `LavaSlider`, and `LavaNavigationBar`.
