@@ -151,16 +151,16 @@ fun LavaLamp(
 | `blobCount` | `Int` | `10` | Total number of liquid metaballs to simulate (`> 0`). |
 | `blobScale` | `Float` | `1.0f` | Global scale multiplier for metaballs (`> 0f`). |
 | `speed` | `Float` | `1.0f` | Physics simulation speed multiplier (`>= 0f`). |
-| `flowIntensity` | `Float` | `0.5f` | Buoyancy and convection drift strength (`>= 0f`). |
+| `flowIntensity` | `Float` | `0.5f` | Liveliness of the flow: scales how fast the simulation evolves, on top of `speed` (`>= 0f`). |
 | `interactive` | `Boolean` | `true` | Enables touch drag, fling, and neck stretching. |
 | `sensorReactive` | `Boolean` | `true` | Enables device accelerometer tilt and shake dynamics. |
-| `noiseOverlay` | `Boolean` | `true` | Renders a subtle matte micro-grain overlay texture. |
+| `noiseOverlay` | `Boolean` | `true` | Subtle matte micro-grain overlay. Only drawn for `GLASS_BOTTLE` with `REALISTIC_3D`. |
 | `lampRotation` | `Float` | `0f` | Rotational tilt offset of the canvas in degrees. |
 | `gravityMode` | `LavaGravity` | `UP` | Direction of fluid flow (`UP`, `DOWN`, or `ZERO_GRAVITY`). |
 | `containerMode` | `LavaContainerMode` | `AMBIENT_BACKGROUND` | Display mode (`AMBIENT_BACKGROUND` or `GLASS_BOTTLE`). |
 | `glassStyle` | `LavaGlassStyle` | `REALISTIC_3D` | Glass rendering style in bottle mode (`REALISTIC_3D` or `FLAT_2D`). |
-| `viscosity` | `LavaViscosity` | `STANDARD` | Cohesion thickness (`WATER`, `STANDARD`, or `THICK_HONEY`). |
-| `pulseSpeed` | `Float` | `0f` | Breathing oscillation rate in Hz (`0f` to disable, `>= 0f`). |
+| `viscosity` | `LavaViscosity` | `STANDARD` | Visual cohesion of neighboring blobs (`WATER`, `STANDARD`, or `THICK_HONEY`). Needs API 31+; does not change the physics. |
+| `pulseSpeed` | `Float` | `0f` | Breathing speed in radians per simulated second, so it also follows `speed` and `flowIntensity` (`0f` to disable, `>= 0f`). |
 | `mode` | `LavaMode` | `Vector(CYBERPUNK)` | Visual style: preset vector colors, custom colors, or PNG assets. |
 | `background` | `LavaBackground` | `StyleBackdrop` | Backdrop style: style gradient, transparent, or custom bitmaps. |
 | `physicsConfig` | `LavaPhysicsConfig` | `default` | Tuning for damping, soft repulsion, and touch/shake influence. |
@@ -169,14 +169,14 @@ fun LavaLamp(
 | `fluidImage` | `ImageBitmap?` | `null` | Source image to slice and liquefy under physics forces. |
 | `imageRestorationStrength` | `Float` | `0.05f` | Spring stiffness restoring sliced image to its rest position (`>= 0f`). |
 | `enableTiltDeformation` | `Boolean` | `true` | Enables accelerometer tilt deformation when in fluid image mode. |
-| `audioInfluence` | `Float` | `0f` | Audio amplitude response multiplier (`>= 0f`). |
+| `audioInfluence` | `Float` | `0f` | Strength of the response to `audioFrequencyBands`: size and glow up to `1f`, movement speed beyond that. `0f` disables it (`>= 0f`). |
 | `audioFrequencyBands` | `List<Float>` | `emptyList()` | Normalized frequency band amplitudes in `[0..1]` (e.g. Bass, Mids, Highs). |
 | `enableParticles` | `Boolean` | `false` | Enables floating micro-particle dust layer. |
 | `particleCount` | `Int` | `80` | Number of micro-particles to simulate (`>= 0`). |
 | `enableColorMixing` | `Boolean` | `false` | Enables HSV color blending on blob overlap. |
 | `colorMixingRate` | `Float` | `0.5f` | Convergence rate for color blending on overlap. |
 | `targetFps` | `Int` | `60` | Frame rate cap for simulation and rendering (`>= 1`). |
-| `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing and shake splitting. |
+| `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing, pulse, tilt, and shake splitting. |
 
 ---
 
@@ -342,9 +342,9 @@ LavaLamp(
 
 When `reducedMotion` is enabled:
 - Physics simulation delta speed is dampened by 75% (`speed * 0.25f`).
-- Rapid scale breathing oscillations are completely disabled.
+- Rapid scale breathing and `pulseSpeed` oscillations are completely disabled.
 - Horizontal sine drift is flattened to zero.
-- Shake-induced blob splitting is suppressed.
+- Device tilt and shake-induced blob splitting are suppressed.
 
 You can connect this directly to system accessibility settings:
 
@@ -446,11 +446,7 @@ LavaLamp(
 
 ## R8 / ProGuard
 
-The library supplies consumer ProGuard rules via `consumer-rules.pro` automatically. If your project utilizes aggressive R8 shrinking with Compose UI graphics, you can include the following rule in your app's `proguard-rules.pro`:
-
-```proguard
--keepclassmembers class androidx.compose.ui.graphics.** { *; }
-```
+No additional rules are required. The library uses no reflection, and Jetpack Compose ships its own R8 rules.
 
 ---
 
@@ -501,6 +497,15 @@ The repository includes a companion showcase application in the `app` module dem
 - **Micro-particles**: Now visible on API 31+, where the metaball blur used to erase them.
 - **`fluidImage`**: Slices settle exactly on the source image, any `blobCount` covers it without holes, and removing the image restores the regular blobs.
 - **Runtime changes**: `enableColorMixing` and `colorMixingRate` can be changed while running, and shaking no longer splits an image that was loaded late.
+- **Frame-rate independent physics**: Blobs move at the same pace at any `targetFps`.
+- **Narrow glass bottles**: Blobs wider than the glass rest in the middle instead of jittering between the walls.
+- **`reducedMotion`**: Now also disables visible breathing, `pulseSpeed`, and device tilt.
+- **`audioInfluence`**: `0f` now fully disables audio reactivity, and movement only speeds up while there is sound.
+- **Touch**: Additional fingers no longer make blobs jump, and disabling `interactive` mid-touch releases the blob.
+- **Shader edges**: Blob edges are now smooth instead of jagged, because the shader returns premultiplied colors.
+- **`LavaAudioProcessor`**: Handles an unavailable or lost microphone without crashing or spinning, `stop()` no longer blocks the calling thread, and bands return to `0` when recording stops.
+- **Dependencies**: Compose UI is exposed as an `api` dependency, and the unused Material 3 dependency was removed.
+- **Documentation**: Clarified what `flowIntensity`, `viscosity`, `pulseSpeed`, `noiseOverlay`, and `LavaMode.Png` do.
 - **Crash fix**: An empty `customColors` list falls back to the style colors.
 
 ### [v2.6.0] - 2026-07-04

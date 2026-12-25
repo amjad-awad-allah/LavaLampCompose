@@ -19,17 +19,21 @@ internal fun Modifier.lavaTouchDetector(
                 touchHolder.touchX = down.position.x
                 touchHolder.touchY = down.position.y
                 touchHolder.isPressed = true
-                do {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull()
-                    if (change != null) {
-                        touchHolder.touchX = change.position.x
-                        touchHolder.touchY = change.position.y
-                    }
-                } while (event.changes.any { it.pressed })
-                touchHolder.isPressed = false
-                touchHolder.touchX = -1f
-                touchHolder.touchY = -1f
+                try {
+                    // Follow the finger that started the gesture, even if others join or leave
+                    do {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                        if (change != null) {
+                            touchHolder.touchX = change.position.x
+                            touchHolder.touchY = change.position.y
+                        }
+                    } while (change != null && change.pressed)
+                } finally {
+                    // Also reached when the detector is removed mid-gesture
+                    touchHolder.isPressed = false
+                    touchHolder.touchX = -1f
+                    touchHolder.touchY = -1f
+                }
             }
         }
     }

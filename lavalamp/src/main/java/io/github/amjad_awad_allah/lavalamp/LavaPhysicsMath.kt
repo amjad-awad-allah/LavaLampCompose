@@ -1,5 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import kotlin.math.pow
+
 /**
  * Pure mathematical equations, velocity integration, and geometry calculations extracted from the LavaLamp physics engine.
  * Marked as internal to guarantee zero change to the public API surface while enabling direct unit testing
@@ -267,5 +269,37 @@ internal object LavaPhysicsMath {
         smoothingWeight: Float
     ): Float {
         return currentVelocity * damping + inputForce * smoothingWeight
+    }
+
+    /**
+     * Damping to apply for a step that is [stepScale] times as long as the reference 1/60 s step.
+     */
+    fun scaleDamping(damping: Float, stepScale: Float): Float =
+        damping.coerceAtLeast(0f).toDouble().pow(stepScale.toDouble()).toFloat()
+
+    /**
+     * Force weight matching [scaleDamping], so that velocity approaches the same value at the same pace
+     * regardless of how many steps are taken per second.
+     */
+    fun scaleForceWeight(weight: Float, damping: Float, stepScale: Float): Float {
+        val loss = 1f - damping.coerceAtLeast(0f)
+        return if (kotlin.math.abs(loss) < 0.0001f) weight * stepScale
+        else weight * (1f - scaleDamping(damping, stepScale)) / loss
+    }
+
+    /**
+     * Keeps a coordinate between two walls. If the space is narrower than the blob itself (min > max),
+     * the blob rests in the middle instead of bouncing between the walls on every frame.
+     */
+    fun clampBetweenWalls(position: Float, min: Float, max: Float): Float =
+        if (min > max) (min + max) / 2f else position.coerceIn(min, max)
+
+    /** Loudest band in [0..1], or 0 without audio input. */
+    fun peakBand(bands: List<Float>): Float {
+        var peak = 0f
+        for (i in 0 until bands.size) {
+            if (bands[i] > peak) peak = bands[i]
+        }
+        return peak.coerceAtMost(1f)
     }
 }

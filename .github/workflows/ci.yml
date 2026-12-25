@@ -32,6 +32,9 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew test
 
+      - name: Lint Library
+        run: ./gradlew :lavalamp:lintRelease
+
       - name: Build Library Release AAR
         run: ./gradlew :lavalamp:assembleRelease
 

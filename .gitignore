@@ -16,6 +16,7 @@ local.properties
 
 # Log files
 *.log
+build_log*.txt
 
 # Android Studio & IntelliJ files
 .idea/

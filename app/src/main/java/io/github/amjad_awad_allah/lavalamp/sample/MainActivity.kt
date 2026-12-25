@@ -1534,6 +1534,18 @@ fun LinkedInDemoScreen(onBack: () -> Unit) {
     var currentStyle by remember { mutableStateOf(LavaLampStyle.CYBERPUNK) }
     var isGlassBottle by remember { mutableStateOf(false) }
 
+    // Synthetic beat, so that the audio reaction can be shown without the microphone
+    val demoBeat by produceState(emptyList<Float>(), audioReact) {
+        value = emptyList()
+        var tick = 0
+        while (audioReact) {
+            val beat = (tick % 10) / 10f // One beat every 500 ms
+            value = listOf(1f - beat, (1f - beat) * 0.5f, if (tick % 5 == 0) 0.6f else 0.2f)
+            tick++
+            kotlinx.coroutines.delay(50)
+        }
+    }
+
     // Derived properties
     val actualGravity = when {
         zeroGravity -> LavaGravity.ZERO_GRAVITY
@@ -1552,6 +1564,7 @@ fun LinkedInDemoScreen(onBack: () -> Unit) {
             enableParticles = neonDust,
             particleCount = 90,
             audioInfluence = if (audioReact) 1.2f else 0f,
+            audioFrequencyBands = demoBeat,
             containerMode = if (isGlassBottle) LavaContainerMode.GLASS_BOTTLE else LavaContainerMode.AMBIENT_BACKGROUND,
             glassStyle = LavaGlassStyle.REALISTIC_3D,
             physicsConfig = LavaPhysicsConfig(
