@@ -260,6 +260,7 @@ When `interactive = true`:
 - Moving away stretches a liquid neck between the parent blob and a spawned daughter droplet.
 - If pulled beyond the pinch-off threshold (`parent.baseRadius * 2.3f`), the neck snaps with surface tension recoil and flings the droplet.
 - If released before pinch-off, the droplet retracts and re-merges into the parent blob.
+- A pinched-off droplet takes its liquid from the parent, and blobs that have become small stretch without dividing further.
 
 ```kotlin
 LavaLamp(
@@ -272,7 +273,7 @@ LavaLamp(
 ### Device Sensors (Tilt & Shake)
 
 When `sensorReactive = true`:
-- **Tilt**: The accelerometer gently biases horizontal fluid drift according to device angle.
+- **Tilt**: The accelerometer biases horizontal fluid drift according to device angle. Vertical slosh reacts to changes in pitch relative to how the device is held, and never reverses `gravityMode`.
 - **Shake**: Detecting acceleration jerks above `13.5 m/s²` triggers fluid emulsification, splitting larger blobs into smaller droplets and scattering them with opposite velocities.
 
 ```kotlin
@@ -490,6 +491,17 @@ The repository includes a companion showcase application in the `app` module dem
 ---
 
 ## Changelog
+
+### [v2.6.1] - Unreleased
+- **Gravity while holding the device**: Vertical tilt is now measured relative to the resting posture and capped, so an upright device no longer pushes blobs against `gravityMode`. Tilt also follows the screen orientation.
+- **Tap**: Tapping a blob no longer replaces it with its smaller daughter droplet.
+- **Pinch-off**: The neck now snaps at the documented `2.3f` ratio and flings the daughter instead of the parent. Dividing conserves the amount of liquid and is limited, so dragging no longer adds blobs without end.
+- **`targetFps`**: Fixed displays running slightly above 60 Hz dropping to 30 FPS, and 90/144 Hz displays missing the target.
+- **`shaderConfig`**: Refraction, specular, and light changes now apply immediately at runtime (API 33+).
+- **Micro-particles**: Now visible on API 31+, where the metaball blur used to erase them.
+- **`fluidImage`**: Slices settle exactly on the source image, any `blobCount` covers it without holes, and removing the image restores the regular blobs.
+- **Runtime changes**: `enableColorMixing` and `colorMixingRate` can be changed while running, and shaking no longer splits an image that was loaded late.
+- **Crash fix**: An empty `customColors` list falls back to the style colors.
 
 ### [v2.6.0] - 2026-07-04
 - **Maven Central Release**: Officially published and available on Maven Central under coordinates `io.github.amjad-awad-allah:LavaLampCompose:2.6.0`.
