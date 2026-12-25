@@ -82,6 +82,10 @@ class LavaBlob(
 
     /** Radius to return to once the blob stops representing an image slice, or -1 if it does not. */
     internal var radiusBeforeImage: Float = -1f
+
+    /** Start and end of a running color fade. See [LavaSimulation.recolorBlobs]. */
+    internal var fadeFrom: Color = color
+    internal var fadeTo: Color? = null
 }
 
 /**

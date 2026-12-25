@@ -1,5 +1,6 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -8,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -65,6 +67,9 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     private var previousTouch: Offset? = null
     private var dropletReleasedInGesture = false // At most one droplet is pinched off per touch gesture
 
+    private var fadeColors: List<Color>? = null
+    private var fadeSeconds = 0f
+
     // Values of the current step, shared by the functions below
     private var delta = 0f
     private var stepScale = 1f
@@ -83,6 +88,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
 
     /** Replaces all blobs. They get a position in the first step that knows the container size. */
     fun populateBlobs(count: Int, colors: List<Color>) {
+        fadeColors = null
         blobs.clear()
         repeat(count) { index ->
             blobs.add(
@@ -95,8 +101,11 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         }
     }
 
+    /** Fades all blobs from the color they have now to the given ones, within [RECOLOR_SECONDS]. */
     fun recolorBlobs(colors: List<Color>) {
-        blobs.forEachIndexed { index, blob -> blob.color = colors[index % colors.size] }
+        blobs.forEach { it.fadeTo = null }
+        fadeColors = colors
+        fadeSeconds = 0f
     }
 
     /** Replaces all micro-particles, scattering them inside a container of the given size. */
@@ -134,6 +143,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         stepImpulseWeight = physics.smoothingWeight * stepScale
         time += delta
 
+        fadeBlobColors(realDelta)
+
         val currentTouch = readTouch(realDelta)
         if (chamber.width <= 0f || chamber.height <= 0f) return // Not measured yet
 
@@ -148,6 +159,23 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         applyBlobInteractions()
         moveBlobs(currentTouch)
         moveParticles()
+    }
+
+    private fun fadeBlobColors(realDelta: Float) {
+        val colors = fadeColors ?: return
+        fadeSeconds += realDelta
+        val progress = (fadeSeconds / RECOLOR_SECONDS).coerceAtMost(1f)
+        val fraction = FastOutSlowInEasing.transform(progress)
+        for (i in 0 until blobs.size) {
+            val blob = blobs[i]
+            // Also reached by droplets that split off during the fade
+            val target = blob.fadeTo ?: colors[i % colors.size].also {
+                blob.fadeFrom = blob.color
+                blob.fadeTo = it
+            }
+            blob.color = lerp(blob.fadeFrom, target, fraction)
+        }
+        if (progress == 1f) fadeColors = null
     }
 
     /** Updates [touchVelocity] and returns the finger position, or null if there is none. */
@@ -453,7 +481,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 }
 
                 // Physical Color Mixing
-                if (config.colorMixing && dist < interactionRadius) {
+                if (config.colorMixing && fadeColors == null && dist < interactionRadius) {
                     val mixRate = (config.colorMixingRate * delta * 2f).coerceIn(0f, 1f)
                     val mixedColor = blendColorsHSV(blobI.color, blobJ.color, 0.5f)
                     blobI.color = lerpColorHSV(blobI.color, mixedColor, mixRate)
@@ -737,5 +765,10 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 }
             }
         }
+    }
+
+    companion object {
+        /** Real time a color change takes. */
+        const val RECOLOR_SECONDS = 0.6f
     }
 }

@@ -141,7 +141,8 @@ fun LavaLamp(
     enableColorMixing: Boolean = false,
     colorMixingRate: Float = 0.5f,
     targetFps: Int = 60,
-    reducedMotion: Boolean = false
+    reducedMotion: Boolean = false,
+    colors: LavaLampColors? = null
 )
 ```
 
@@ -177,6 +178,7 @@ fun LavaLamp(
 | `colorMixingRate` | `Float` | `0.5f` | Convergence rate for color blending on overlap. |
 | `targetFps` | `Int` | `60` | Frame rate cap for simulation and rendering (`>= 1`). |
 | `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing, pulse, tilt, and shake splitting. |
+| `colors` | `LavaLampColors?` | `null` | Colors of the liquid and its background, for example from the app theme. Takes precedence over the colors of `mode`; changes fade in. |
 
 ---
 
@@ -191,6 +193,24 @@ Preset color palettes with coordinated fluid, background, and chamber colors:
 - `CLASSIC_70S`: Warm vintage yellow, amber, and burnt orange.
 - `DEEP_OCEAN`: Deep bioluminescent blues and azure.
 - `COTTON_CANDY`: Soft pastel pinks, baby blue, and light violet.
+
+#### `LavaLampColors`
+Pass the colors of your theme and the lamp follows light and dark mode, fading over when they change:
+
+```kotlin
+val scheme = MaterialTheme.colorScheme
+
+LavaLamp(
+    modifier = Modifier.fillMaxSize(),
+    colors = LavaLampColors(
+        blobs = listOf(scheme.primary, scheme.tertiary, scheme.secondary),
+        background = scheme.surface,
+        chamberBackdrop = scheme.primaryContainer // Only used by GLASS_BOTTLE
+    )
+)
+```
+
+The library does not depend on Material, so any design system works. Unlike the presets, overlapping blobs keep these colors instead of glowing brighter, which keeps them visible on light backgrounds. `LavaLampStyle.toColors()` turns a preset into `LavaLampColors`.
 
 #### `LavaMode`
 ```kotlin
@@ -487,6 +507,11 @@ The repository includes a companion showcase application in the `app` module dem
 ---
 
 ## Changelog
+
+### [v2.7.0] - Unreleased
+- **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
+- **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
+- **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.
 
 ### [v2.6.1] - Unreleased
 - **Gravity while holding the device**: Vertical tilt is now measured relative to the resting posture and capped, so an upright device no longer pushes blobs against `gravityMode`. Tilt also follows the screen orientation.

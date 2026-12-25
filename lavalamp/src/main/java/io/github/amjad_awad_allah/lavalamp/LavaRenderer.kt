@@ -20,13 +20,14 @@ import kotlin.math.sin
 /** Draws the state of a [LavaSimulation]. Reads its clock, so the draw phase repeats on every simulation step. */
 internal object LavaRenderer {
 
-    /** @param images textures for [LavaMode.Png], or null to draw gradients. */
+    /** @param images textures for [LavaMode.Png], or null to draw gradients, which are combined with [blendMode]. */
     fun DrawScope.drawBlobs(
         simulation: LavaSimulation,
         config: LavaSimulationConfig,
         chamber: LavaChamber,
         images: List<ImageBitmap>?,
-        pulseSpeed: Float
+        pulseSpeed: Float,
+        blendMode: BlendMode
     ) {
         val time = simulation.time
         val fluidImage = config.fluidImage
@@ -53,7 +54,7 @@ internal object LavaRenderer {
                     dstSize = IntSize((radius * 2).toInt(), (radius * 2).toInt())
                 )
             } else {
-                drawGradientBlob(blob, radius, visibleColor(blob, chamber, band))
+                drawGradientBlob(blob, radius, visibleColor(blob, chamber, band), blendMode)
             }
         }
     }
@@ -157,7 +158,7 @@ internal object LavaRenderer {
         )
     }
 
-    private fun DrawScope.drawGradientBlob(blob: LavaBlob, radius: Float, color: Color) {
+    private fun DrawScope.drawGradientBlob(blob: LavaBlob, radius: Float, color: Color, blendMode: BlendMode) {
         // The brush is only rebuilt once the color has visibly changed
         val cached = blob.cachedBrushColor
         val needsNewBrush = cached == null ||
@@ -180,7 +181,7 @@ internal object LavaRenderer {
             translate(blob.x, blob.y)
             scale(radius, radius, pivot = Offset.Zero)
         }) {
-            drawCircle(brush = brush, radius = 1f, center = Offset.Zero, blendMode = BlendMode.Plus)
+            drawCircle(brush = brush, radius = 1f, center = Offset.Zero, blendMode = blendMode)
         }
     }
 }

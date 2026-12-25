@@ -50,12 +50,28 @@ class LavaSimulationTest {
     }
 
     @Test
-    fun `recoloring keeps the blobs where they are`() {
-        val simulation = simulation()
-        simulation.stepFor(0.5f)
+    fun `recoloring fades in without restarting the flow`() {
+        val simulation = simulation(LavaSimulationConfig(speed = 0f))
+        simulation.step(frame)
         val before = simulation.blobs.map { it.id to it.y }
         simulation.recolorBlobs(listOf(Color.Green))
+        simulation.step(frame)
+        assertTrue(simulation.blobs.none { it.color == Color.Green })
+
+        simulation.stepFor(LavaSimulation.RECOLOR_SECONDS + 0.1f)
+        assertTrue(simulation.blobs.all { it.color == Color.Green })
         assertEquals(before, simulation.blobs.map { it.id to it.y })
+    }
+
+    @Test
+    fun `droplets split off during a fade reach the new colors too`() {
+        val simulation = simulation()
+        simulation.step(frame)
+        simulation.recolorBlobs(listOf(Color.Green))
+        simulation.stepFor(0.2f)
+        simulation.sensors.shakeTriggered = true
+        simulation.stepFor(LavaSimulation.RECOLOR_SECONDS)
+        assertEquals(8, simulation.blobs.size)
         assertTrue(simulation.blobs.all { it.color == Color.Green })
     }
 

@@ -1,5 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,6 +58,7 @@ import kotlinx.coroutines.isActive
  * @param colorMixingRate Rate of HSV color convergence when [enableColorMixing] is enabled.
  * @param targetFps Target frames per second for physics computation and rendering (default: 60).
  * @param reducedMotion When true, dampens fluid movement and disables shake, tilt, breathing, and pulse dynamics for accessibility.
+ * @param colors Colors of the liquid and its background, for example taken from the app theme. Takes precedence over the colors of [mode] and its style; null uses those. Overlapping blobs keep these colors instead of glowing brighter. Changes fade in smoothly.
  */
 @Composable
 fun LavaLamp(
@@ -88,7 +91,8 @@ fun LavaLamp(
     enableColorMixing: Boolean = false,
     colorMixingRate: Float = 0.5f,
     targetFps: Int = 60,
-    reducedMotion: Boolean = false
+    reducedMotion: Boolean = false,
+    colors: LavaLampColors? = null
 ) {
     require(blobCount > 0) { "LavaLamp: blobCount must be greater than 0 (provided: $blobCount)" }
     require(blobScale > 0f) { "LavaLamp: blobScale must be positive (provided: $blobScale)" }
@@ -99,18 +103,14 @@ fun LavaLamp(
     require(audioInfluence >= 0f) { "LavaLamp: audioInfluence cannot be negative (provided: $audioInfluence)" }
     require(particleCount >= 0) { "LavaLamp: particleCount cannot be negative (provided: $particleCount)" }
 
-    // Metallic cap, base, and backdrop colors of the PNG mode come from the default style
-    val style = when (mode) {
-        is LavaMode.Vector -> mode.style
-        is LavaMode.Png -> LavaLampStyle.CYBERPUNK
-    }
-    val activeColors = when (mode) {
-        is LavaMode.Vector -> mode.customColors?.takeIf { it.isNotEmpty() } ?: mode.style.colors
-        is LavaMode.Png -> style.colors
-    }
+    val targetColors = remember(colors, mode) { colors ?: mode.colors() }
+    val backgroundColor by animateColorAsState(
+        targetValue = if (background == LavaBackground.Transparent) Color.Transparent else targetColors.background,
+        animationSpec = ColorFade,
+        label = "lava background"
+    )
     val blobImages = (mode as? LavaMode.Png)?.images
     val customBackground = background as? LavaBackground.Custom
-    val backgroundColor = if (background == LavaBackground.Transparent) Color.Transparent else style.backgroundColor
 
     val config = LavaSimulationConfig(
         blobScale = blobScale,
@@ -138,9 +138,9 @@ fun LavaLamp(
         simulation.resize(size.width, size.height)
     }
 
-    LaunchedEffect(blobCount) { simulation.populateBlobs(blobCount, activeColors) }
+    LaunchedEffect(blobCount) { simulation.populateBlobs(blobCount, targetColors.blobs) }
     // Recolors in place, so that a new style does not restart the flow
-    LaunchedEffect(activeColors) { simulation.recolorBlobs(activeColors) }
+    LaunchedEffect(targetColors.blobs) { simulation.recolorBlobs(targetColors.blobs) }
     LaunchedEffect(enableParticles, particleCount, size) {
         simulation.populateParticles(if (enableParticles) particleCount else 0, size.width, size.height)
     }
@@ -157,6 +157,9 @@ fun LavaLamp(
         if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity), shaderConfig, shader) else null
     }
 
+    // The presets are tuned to glow where blobs overlap. Theme colors have to stay recognizable instead, and would
+    // add up to white, which is invisible on a light background.
+    val blobBlendMode = if (colors == null) BlendMode.Plus else BlendMode.SrcOver
     val isBottle = containerMode == LavaContainerMode.GLASS_BOTTLE
     val hasChrome = isBottle && glassStyle == LavaGlassStyle.REALISTIC_3D
     val noisePaint = rememberNoisePaint(enabled = noiseOverlay && hasChrome)
@@ -170,12 +173,6 @@ fun LavaLamp(
     ) {
         if (size.width > 0 && size.height > 0) {
             val chamber = remember(size) { LavaChamber(size.width.toFloat(), size.height.toFloat()) }
-            val bottomPoolBrush = remember(activeColors, chamber) {
-                reservoirBrush(activeColors.first(), Offset(chamber.centerX, chamber.glassBottom + 20f), chamber.lampWidth * 0.45f)
-            }
-            val topPoolBrush = remember(activeColors, chamber) {
-                reservoirBrush(activeColors.last(), Offset(chamber.centerX, chamber.glassTop - 15f), chamber.lampWidth * 0.32f)
-            }
             val glassPath = remember(chamber) {
                 with(chamber) { LavaRenderUtils.buildGlassBottlePath(lampWidth, lampHeight, glassTop, glassBottom, centerX, centerY) }
             }
@@ -187,7 +184,16 @@ fun LavaLamp(
             }
 
             if (isBottle) {
-                GlassBottleBackdrop(chamber, glassPath, style.chamberBackdrop, customBackground?.chamberImage)
+                val backdropColor by animateColorAsState(targetColors.chamberBackdrop, ColorFade, label = "lava chamber")
+                GlassBottleBackdrop(chamber, glassPath, backdropColor, customBackground?.chamberImage)
+            }
+            val bottomColor by animateColorAsState(targetColors.blobs.first(), ColorFade, label = "lava bottom")
+            val topColor by animateColorAsState(targetColors.blobs.last(), ColorFade, label = "lava top")
+            val bottomPoolBrush = remember(bottomColor, chamber) {
+                reservoirBrush(bottomColor, Offset(chamber.centerX, chamber.glassBottom + 20f), chamber.lampWidth * 0.45f)
+            }
+            val topPoolBrush = remember(topColor, chamber) {
+                reservoirBrush(topColor, Offset(chamber.centerX, chamber.glassTop - 15f), chamber.lampWidth * 0.32f)
             }
 
             Canvas(
@@ -201,19 +207,19 @@ fun LavaLamp(
                         // Glowing reservoirs at both ends of the bottle
                         drawCircle(bottomPoolBrush, chamber.lampWidth * 0.45f, Offset(chamber.centerX, chamber.glassBottom + 20f))
                         drawCircle(topPoolBrush, chamber.lampWidth * 0.32f, Offset(chamber.centerX, chamber.glassTop - 15f))
-                        drawBlobs(simulation, config, chamber, blobImages, pulseSpeed)
+                        drawBlobs(simulation, config, chamber, blobImages, pulseSpeed, blobBlendMode)
                     }
                 } else {
-                    drawBlobs(simulation, config, chamber, blobImages, pulseSpeed)
+                    drawBlobs(simulation, config, chamber, blobImages, pulseSpeed, blobBlendMode)
                 }
             }
 
             if (enableParticles) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     if (isBottle) {
-                        clipPath(glassPath) { drawParticles(simulation, activeColors) }
+                        clipPath(glassPath) { drawParticles(simulation, targetColors.blobs) }
                     } else {
-                        drawParticles(simulation, activeColors)
+                        drawParticles(simulation, targetColors.blobs)
                     }
                 }
             }
@@ -221,6 +227,18 @@ fun LavaLamp(
             if (hasChrome) GlassBottleChrome(chamber, glassPath, noisePaint)
         }
     }
+}
+
+/** Matches the fade of the blobs in [LavaSimulation.recolorBlobs]. */
+private val ColorFade = tween<Color>(durationMillis = (LavaSimulation.RECOLOR_SECONDS * 1000).toInt())
+
+/** Colors to use when the caller sets none. PNG blobs only need a background, taken from the default style. */
+private fun LavaMode.colors(): LavaLampColors = when (this) {
+    is LavaMode.Vector -> {
+        val custom = customColors?.takeIf { it.isNotEmpty() }
+        if (custom == null) style.toColors() else LavaLampColors(custom, style.backgroundColor, style.chamberBackdrop)
+    }
+    is LavaMode.Png -> LavaLampStyle.CYBERPUNK.toColors()
 }
 
 /** Glow of the liquid that collects at one end of the bottle. */
@@ -254,4 +272,74 @@ private fun LavaFrameLoop(simulation: LavaSimulation, targetFps: Int) {
             }
         }
     }
+}
+
+/** Signature of 2.6, kept so that libraries compiled against it keep working. */
+@Deprecated("Kept for binary compatibility", level = DeprecationLevel.HIDDEN)
+@Composable
+fun LavaLamp(
+    modifier: Modifier = Modifier,
+    blobCount: Int = 10,
+    blobScale: Float = 1.0f,
+    speed: Float = 1.0f,
+    flowIntensity: Float = 0.5f,
+    interactive: Boolean = true,
+    sensorReactive: Boolean = true,
+    noiseOverlay: Boolean = true,
+    lampRotation: Float = 0f,
+    gravityMode: LavaGravity = LavaGravity.UP,
+    containerMode: LavaContainerMode = LavaContainerMode.AMBIENT_BACKGROUND,
+    glassStyle: LavaGlassStyle = LavaGlassStyle.REALISTIC_3D,
+    viscosity: LavaViscosity = LavaViscosity.STANDARD,
+    pulseSpeed: Float = 0f,
+    mode: LavaMode = LavaMode.Vector(LavaLampStyle.CYBERPUNK),
+    background: LavaBackground = LavaBackground.StyleBackdrop,
+    physicsConfig: LavaPhysicsConfig = LavaPhysicsConfig(),
+    shaderConfig: LavaShaderConfig = LavaShaderConfig(),
+    obstacles: List<androidx.compose.ui.geometry.Rect> = emptyList(),
+    fluidImage: ImageBitmap? = null,
+    imageRestorationStrength: Float = 0.05f,
+    enableTiltDeformation: Boolean = true,
+    audioInfluence: Float = 0f,
+    audioFrequencyBands: List<Float> = emptyList(),
+    enableParticles: Boolean = false,
+    particleCount: Int = 80,
+    enableColorMixing: Boolean = false,
+    colorMixingRate: Float = 0.5f,
+    targetFps: Int = 60,
+    reducedMotion: Boolean = false
+) {
+    LavaLamp(
+        modifier = modifier,
+        blobCount = blobCount,
+        blobScale = blobScale,
+        speed = speed,
+        flowIntensity = flowIntensity,
+        interactive = interactive,
+        sensorReactive = sensorReactive,
+        noiseOverlay = noiseOverlay,
+        lampRotation = lampRotation,
+        gravityMode = gravityMode,
+        containerMode = containerMode,
+        glassStyle = glassStyle,
+        viscosity = viscosity,
+        pulseSpeed = pulseSpeed,
+        mode = mode,
+        background = background,
+        physicsConfig = physicsConfig,
+        shaderConfig = shaderConfig,
+        obstacles = obstacles,
+        fluidImage = fluidImage,
+        imageRestorationStrength = imageRestorationStrength,
+        enableTiltDeformation = enableTiltDeformation,
+        audioInfluence = audioInfluence,
+        audioFrequencyBands = audioFrequencyBands,
+        enableParticles = enableParticles,
+        particleCount = particleCount,
+        enableColorMixing = enableColorMixing,
+        colorMixingRate = colorMixingRate,
+        targetFps = targetFps,
+        reducedMotion = reducedMotion,
+        colors = null
+    )
 }
