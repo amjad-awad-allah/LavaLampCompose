@@ -44,15 +44,19 @@ internal object LavaTether {
     /**
      * Advances all connected pairs: spring force, pinch-off, and re-merging after release.
      * @param isTouching whether a finger is currently down.
+     * @param stepScale length of this step relative to the reference 1/60 s step.
      * @return true if a droplet was pinched off in this step.
      */
     fun step(
         blobs: MutableList<LavaBlob>,
         isTouching: Boolean,
         touchVelocity: Offset,
-        touchInfluence: Float
+        touchInfluence: Float,
+        stepScale: Float = 1f
     ): Boolean {
         var pinchedOff = false
+        // This spring is stiff: longer steps would make it overshoot instead of pulling faster
+        val springImpulse = SPRING_IMPULSE * stepScale.coerceAtMost(2f)
         var merged: LavaBlob? = null
 
         for (i in 0 until blobs.size) {
@@ -75,8 +79,8 @@ internal object LavaTether {
             // Viscous spring (surface tension) pulling both ends together
             val stretch = dist - parent.baseRadius * 0.15f
             if (dist > 5f && stretch > 0f) {
-                val fx = (dx / dist) * stretch * SPRING_IMPULSE
-                val fy = (dy / dist) * stretch * SPRING_IMPULSE
+                val fx = (dx / dist) * stretch * springImpulse
+                val fy = (dy / dist) * stretch * springImpulse
                 parent.vx += fx
                 parent.vy += fy
                 daughter.vx -= fx

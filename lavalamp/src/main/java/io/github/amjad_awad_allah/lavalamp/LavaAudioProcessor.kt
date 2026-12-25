@@ -1,162 +1,148 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Process
+import androidx.core.content.ContextCompat
 
 /**
  * A lightweight, high-performance physical audio analysis helper for driving the Lava Lamp component.
  * It monitors the device microphone and splits the incoming sound frequencies into three primary bands:
  * Bass, Midrange, and Treble/Highs, returning smoothed intensities in [0..1] range.
+ *
+ * [start] does nothing when the `RECORD_AUDIO` permission is missing or the microphone is unavailable; it can be
+ * called again later. [onSpectrumUpdated] is invoked on a background thread.
  */
 class LavaAudioProcessor(private val context: Context) {
-    private var audioRecord: android.media.AudioRecord? = null
-    @Volatile private var isRecording = false
-    private var recordingThread: Thread? = null
-    
-    // Smooth frequency bands (Bass, Mids, Highs)
-    var bass = 0f
+
+    /** One recording run. The recording thread owns [record] and is the only one to release it. */
+    private class Session(val record: AudioRecord) {
+        @Volatile var isActive = true
+        val analyzer = LavaSpectrumAnalyzer()
+    }
+
+    private var session: Session? = null
+
+    // Smooth frequency bands (Bass, Mids, Highs). All bands return to 0 when recording stops.
+    @Volatile var bass = 0f
         private set
-    var mids = 0f
+    @Volatile var mids = 0f
         private set
-    var highs = 0f
+    @Volatile var highs = 0f
         private set
-    
-    var overallAmplitude = 0f
+
+    @Volatile var overallAmplitude = 0f
         private set
-    
+
     // Callback for when spectrum bands are updated
-    var onSpectrumUpdated: ((bass: Float, mids: Float, highs: Float, overall: Float) -> Unit)? = null
+    @Volatile var onSpectrumUpdated: ((bass: Float, mids: Float, highs: Float, overall: Float) -> Unit)? = null
 
     private val sampleRate = 44100
-    private val channelConfig = android.media.AudioFormat.CHANNEL_IN_MONO
-    private val audioEncoding = android.media.AudioFormat.ENCODING_PCM_16BIT
-    private val bufferSize = android.media.AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioEncoding).coerceAtLeast(1024)
-
-    // Low-pass state
-    private var lpBass = 0f
-    // Band-pass states
-    private var bpMidPrev = 0f
-    // High-pass state
-    private var hpTreblePrev = 0f
-    private var hpTreblePrevX = 0f
+    private val channelConfig = AudioFormat.CHANNEL_IN_MONO
+    private val audioEncoding = AudioFormat.ENCODING_PCM_16BIT
+    private val bufferSize = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioEncoding).coerceAtLeast(1024)
 
     @Synchronized
     fun start() {
-        if (isRecording) return
-        
-        // Double-check permission
-        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (session != null) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return
         }
-
-        try {
-            audioRecord = android.media.AudioRecord(
-                android.media.MediaRecorder.AudioSource.MIC,
-                sampleRate,
-                channelConfig,
-                audioEncoding,
-                bufferSize
-            )
-        } catch (e: SecurityException) {
-            return
-        } catch (e: Exception) {
-            return
-        }
-
-        if (audioRecord?.state != android.media.AudioRecord.STATE_INITIALIZED) {
-            audioRecord = null
-            return
-        }
-
-        isRecording = true
-        audioRecord?.startRecording()
-
-        recordingThread = Thread({
-            // Lower thread priority to reduce contention with UI/render threads.
-            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}
-            val buffer = ShortArray(bufferSize)
-            while (isRecording && !Thread.currentThread().isInterrupted) {
-                val read = audioRecord?.read(buffer, 0, buffer.size) ?: 0
-                if (read > 0) {
-                    analyzeAudio(buffer, read)
-                }
-            }
-        }, "LavaAudioProcessor-Thread").apply {
+        val newSession = Session(openMicrophone() ?: return)
+        session = newSession
+        Thread({ record(newSession) }, "LavaAudioProcessor-Thread").apply {
             isDaemon = true
+            start()
         }
-        recordingThread?.start()
     }
 
     @Synchronized
     fun stop() {
-        isRecording = false
-        // Release audioRecord FIRST so that the blocking AudioRecord.read() call
-        // in the background thread returns immediately (native read unblocks on release).
-        // Then join the thread which now exits quickly.
+        val stopped = session ?: return
+        session = null
+        stopped.isActive = false
         try {
-            audioRecord?.stop()
-            audioRecord?.release()
-        } catch (e: Exception) {
-            // Ignore
+            // Unblocks a pending read(), so the recording thread ends and releases the microphone.
+            // Not waiting for it keeps the calling (usually main) thread free.
+            stopped.record.stop()
+        } catch (_: IllegalStateException) {
+            // The recording thread has already released it
         }
-        audioRecord = null
-
-        try {
-            recordingThread?.interrupt()
-            recordingThread?.join(500)
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-        }
-        recordingThread = null
+        clearBands()
     }
 
-    private fun analyzeAudio(buffer: ShortArray, readSize: Int) {
-        var totalBass = 0f
-        var totalMids = 0f
-        var totalHighs = 0f
-        var totalAbs = 0f
-
-        // Simple infinite impulse response (IIR) filtering for 3-band separation
-        // Bass Low-Pass Filter coefficient (~150Hz cutoff)
-        val alphaBass = 0.05f 
-        // Mids Band-Pass filter resonant poles (~1kHz center)
-        val alphaMidHigh = 0.35f
-        // Highs High-Pass Filter coefficient (~4kHz cutoff)
-        val alphaHigh = 0.45f
-
-        for (i in 0 until readSize) {
-            val sample = buffer[i].toFloat() / 32768f
-            val absSample = kotlin.math.abs(sample)
-            totalAbs += absSample
-
-            // 1. Bass filter (Low-pass)
-            lpBass = lpBass * (1f - alphaBass) + sample * alphaBass
-            totalBass += kotlin.math.abs(lpBass)
-
-            // 2. Mids filter (Band-pass estimated by subtracting lowpass and highpass)
-            val midRes = sample - lpBass
-            val bpMid = midRes * alphaMidHigh + bpMidPrev * (1f - alphaMidHigh)
-            bpMidPrev = bpMid
-            totalMids += kotlin.math.abs(bpMid)
-
-            // 3. Highs filter (High-pass approximation)
-            val hpTreble = alphaHigh * (hpTreblePrev + sample - hpTreblePrevX)
-            hpTreblePrev = hpTreble
-            hpTreblePrevX = sample
-            totalHighs += kotlin.math.abs(hpTreble)
+    /** Returns a recording [AudioRecord], or null if the microphone cannot be used right now. */
+    @SuppressLint("MissingPermission") // Checked in start()
+    private fun openMicrophone(): AudioRecord? {
+        val record = try {
+            AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, channelConfig, audioEncoding, bufferSize)
+        } catch (_: SecurityException) {
+            return null
+        } catch (_: IllegalArgumentException) {
+            return null
         }
+        try {
+            if (record.state == AudioRecord.STATE_INITIALIZED) {
+                record.startRecording()
+                if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) return record
+            }
+        } catch (_: IllegalStateException) {
+            // Fall through to release
+        } catch (_: SecurityException) {
+            // Fall through to release
+        }
+        record.release()
+        return null
+    }
 
-        val avgOverall = (totalAbs / readSize) * 6f // Amplification factor
-        val avgBass = (totalBass / readSize) * 12f
-        val avgMids = (totalMids / readSize) * 12f
-        val avgHighs = (totalHighs / readSize) * 15f
+    private fun record(session: Session) {
+        // Lower thread priority to reduce contention with UI/render threads.
+        try { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}
+        try {
+            val buffer = ShortArray(bufferSize)
+            while (session.isActive) {
+                val read = session.record.read(buffer, 0, buffer.size)
+                if (read < 0) break // The microphone was lost; retrying would only spin
+                if (read > 0) {
+                    session.analyzer.analyze(buffer, read)
+                    publish(session)
+                }
+            }
+        } finally {
+            session.record.release()
+            onSessionEnded(session)
+        }
+    }
 
-        // Temporal Smoothing (exponential moving average) to prevent high-frequency jitter
-        val smoothing = 0.18f
-        bass = (bass * (1f - smoothing) + avgBass.coerceIn(0f, 1f) * smoothing)
-        mids = (mids * (1f - smoothing) + avgMids.coerceIn(0f, 1f) * smoothing)
-        highs = (highs * (1f - smoothing) + avgHighs.coerceIn(0f, 1f) * smoothing)
-        overallAmplitude = (overallAmplitude * (1f - smoothing) + avgOverall.coerceIn(0f, 1f) * smoothing)
+    private fun publish(source: Session) {
+        val analyzer = source.analyzer
+        synchronized(this) {
+            if (session !== source) return
+            bass = analyzer.bass
+            mids = analyzer.mids
+            highs = analyzer.highs
+            overallAmplitude = analyzer.overall
+        }
+        // Outside the lock, so that a slow callback cannot block start() or stop()
+        onSpectrumUpdated?.invoke(analyzer.bass, analyzer.mids, analyzer.highs, analyzer.overall)
+    }
 
-        onSpectrumUpdated?.invoke(bass, mids, highs, overallAmplitude)
+    @Synchronized
+    private fun onSessionEnded(ended: Session) {
+        if (session !== ended) return // Regular stop(), or a newer session is already running
+        session = null
+        clearBands()
+    }
+
+    private fun clearBands() {
+        bass = 0f
+        mids = 0f
+        highs = 0f
+        overallAmplitude = 0f
     }
 }

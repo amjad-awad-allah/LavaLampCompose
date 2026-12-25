@@ -56,7 +56,8 @@ internal const val AGSL_SHADER = """
         
         float finalAlpha = smoothstep(threshold, threshold + 0.02, color.a);
         
-        return half4(finalColor, finalAlpha);
+        // AGSL expects premultiplied output; otherwise blob edges are jagged
+        return half4(clamp(finalColor, 0.0, 1.0) * finalAlpha, finalAlpha);
     }
 """
 

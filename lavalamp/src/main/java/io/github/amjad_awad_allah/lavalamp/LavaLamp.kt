@@ -142,7 +142,7 @@ class LavaParticle(
 sealed interface LavaMode {
     /** Renders procedural vector gradient blobs using a design preset or custom colors. Null or empty [customColors] fall back to the [style] colors. */
     data class Vector(val style: LavaLampStyle = LavaLampStyle.CYBERPUNK, val customColors: List<Color>? = null) : LavaMode
-    /** Renders custom [ImageBitmap] textures as floating liquid sprites. */
+    /** Renders custom [ImageBitmap] textures melted into floating liquid blobs. Fine image detail is lost on API 31+. */
     data class Png(val images: List<ImageBitmap>) : LavaMode
 }
 
@@ -199,7 +199,7 @@ enum class LavaGlassStyle {
 }
 
 /**
- * Defines the viscosity of the fluid, altering how blobs merge and separate.
+ * Defines the visual viscosity of the fluid: from how far away blobs appear to merge (API 31+).
  */
 enum class LavaViscosity {
     /** Thin, fast-separating droplets. */
@@ -250,16 +250,16 @@ private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 20f
  * @param blobCount The total number of dynamic liquid blobs to simulate. Must be greater than 0.
  * @param blobScale Multiplier to globally scale up or down the size of all metaballs. Must be positive.
  * @param speed Physics simulation time delta multiplier to speed up or slow down movement. Cannot be negative.
- * @param flowIntensity Adjusts internal buoyancy and random sine drift forces. Cannot be negative.
+ * @param flowIntensity Liveliness of the flow: scales how fast the whole simulation evolves, on top of [speed]. Cannot be negative.
  * @param interactive When true, lets users touch, drag, fling, and stretch metaballs.
  * @param sensorReactive When true, uses device accelerometer sensor data to slosh liquid dynamically.
- * @param noiseOverlay Adds a premium cinematic analog micro-grain matte overlay.
+ * @param noiseOverlay Adds a premium cinematic analog micro-grain matte overlay. Only drawn for a [LavaContainerMode.GLASS_BOTTLE] with [LavaGlassStyle.REALISTIC_3D].
  * @param lampRotation Rotational tilt offset in degrees for the entire visual canvas.
  * @param gravityMode Direction of gravity/buoyancy: [LavaGravity.UP] (Classic), [LavaGravity.DOWN], or [LavaGravity.ZERO_GRAVITY].
  * @param containerMode Renders either inside a classic skeuomorphic [LavaContainerMode.GLASS_BOTTLE] or full-screen [LavaContainerMode.AMBIENT_BACKGROUND].
  * @param glassStyle Style of glass/reflections when using [LavaContainerMode.GLASS_BOTTLE]: [LavaGlassStyle.REALISTIC_3D] or flat [LavaGlassStyle.FLAT_2D].
- * @param viscosity Liquid cohesion thickness and threshold mapping: [LavaViscosity.WATER], [LavaViscosity.STANDARD], or [LavaViscosity.THICK_HONEY].
- * @param pulseSpeed Rhythmical breathing breathing speed in Hz (0f to disable). Cannot be negative.
+ * @param viscosity Visual cohesion of neighboring blobs (blur and threshold mapping; needs API 31+, does not affect the physics): [LavaViscosity.WATER], [LavaViscosity.STANDARD], or [LavaViscosity.THICK_HONEY].
+ * @param pulseSpeed Rhythmical breathing speed in radians per simulated second, so it also follows [speed] and [flowIntensity] (0f to disable). Cannot be negative.
  * @param mode Renders either procedural color-gradient vectors ([LavaMode.Vector]) or custom floating PNG assets ([LavaMode.Png]).
  * @param background Renders styled gradient backdrops ([LavaBackground.StyleBackdrop]), transparent ([LavaBackground.Transparent]), or custom textures ([LavaBackground.Custom]).
  * @param physicsConfig Advanced parameters to fine-tune damping, touch influence, and soft repulsion weights.
@@ -268,14 +268,14 @@ private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 20f
  * @param fluidImage A source bitmap image to liquefy, slice, and warp under physical forces before smoothly restoring back to its original layout.
  * @param imageRestorationStrength Proportional spring stiffness pulling image slices back to their original rest coordinate (0f to disable). Cannot be negative.
  * @param enableTiltDeformation Allows device accelerometer tilt sloshing when in fluid image mode.
- * @param audioInfluence Multiplier determining the strength of audio frequency band response on blob velocity and displacement (0f disables audio reactivity). Cannot be negative.
+ * @param audioInfluence Strength of the response to [audioFrequencyBands]: blob size and glow up to 1f, and movement speed beyond that (0f disables audio reactivity). Cannot be negative.
  * @param audioFrequencyBands Normalized frequency band amplitudes in range [0..1] (e.g. Bass, Mid, Treble) used to modulate blob dynamics and buoyancy.
  * @param enableParticles When true, enables micro-particle dust effects drifting through the fluid chamber.
  * @param particleCount The total number of micro-particles to simulate when [enableParticles] is true. Cannot be negative.
  * @param enableColorMixing When true, dynamically blends colors of adjacent blobs on proximity and collision.
  * @param colorMixingRate Rate of HSV color convergence when [enableColorMixing] is enabled.
  * @param targetFps Target frames per second for physics computation and rendering (default: 60).
- * @param reducedMotion When true, dampens fluid movement and disables rapid shake/tilt dynamics for accessibility.
+ * @param reducedMotion When true, dampens fluid movement and disables shake, tilt, breathing, and pulse dynamics for accessibility.
  */
 @Composable
 fun LavaLamp(
@@ -543,7 +543,15 @@ fun LavaLamp(
                 val reducedMotionVal = currentReducedMotion
                 
                 val baseSpeed = if (reducedMotionVal) speedVal * 0.25f else speedVal
-                val delta = realDelta * baseSpeed * (0.4f + flowIntensityVal * 1.6f) * (1f + audioInfluenceVal * 1.5f)
+                val audioLevel = LavaPhysicsMath.peakBand(currentAudioBands)
+                val delta = realDelta * baseSpeed * (0.4f + flowIntensityVal * 1.6f) * (1f + audioInfluenceVal * audioLevel * 1.5f)
+
+                // Forces and damping are tuned per 1/60 s step; rescale them to the actual step length
+                val stepScale = realDelta * 60f
+                val physics = currentPhysicsConfig
+                val stepDamping = LavaPhysicsMath.scaleDamping(physics.damping, stepScale)
+                val stepForceWeight = LavaPhysicsMath.scaleForceWeight(physics.smoothingWeight, physics.damping, stepScale)
+                val stepImpulseWeight = physics.smoothingWeight * stepScale
                 time += delta
 
                 // Calculate Touch Velocity for Drag/Swipe Influence
@@ -777,8 +785,9 @@ fun LavaLamp(
                         for (i in 0 until blobsCount) {
                             val b = blobs[i]
                             if (b.isAttachedToFinger) {
-                                b.x = b.x * 0.72f + currentTouch.x * 0.28f
-                                b.y = b.y * 0.72f + currentTouch.y * 0.28f
+                                val lag = LavaPhysicsMath.scaleDamping(0.72f, stepScale)
+                                b.x = b.x * lag + currentTouch.x * (1f - lag)
+                                b.y = b.y * lag + currentTouch.y * (1f - lag)
                                 b.vx = touchVelocity.x * currentPhysicsConfig.touchInfluence
                                 b.vy = touchVelocity.y * currentPhysicsConfig.touchInfluence
                             }
@@ -797,7 +806,8 @@ fun LavaLamp(
                             blobs = blobs,
                             isTouching = currentTouch != null,
                             touchVelocity = touchVelocity,
-                            touchInfluence = currentPhysicsConfig.touchInfluence
+                            touchInfluence = currentPhysicsConfig.touchInfluence,
+                            stepScale = stepScale
                         )
                         if (pinchedOff) dropletReleasedInGesture = true
                     }
@@ -838,10 +848,10 @@ fun LavaLamp(
                             val fx = (dx / dist) * pushForce
                             val fy = (dy / dist) * pushForce
                             
-                            blobI.vx -= fx * currentPhysicsConfig.smoothingWeight
-                            blobI.vy -= fy * currentPhysicsConfig.smoothingWeight
-                            blobJ.vx += fx * currentPhysicsConfig.smoothingWeight
-                            blobJ.vy += fy * currentPhysicsConfig.smoothingWeight
+                            blobI.vx -= fx * stepImpulseWeight
+                            blobI.vy -= fy * stepImpulseWeight
+                            blobJ.vx += fx * stepImpulseWeight
+                            blobJ.vy += fy * stepImpulseWeight
                         } else {
                             // Surface Tension / Cohesion Attraction
                             val pullForce = LavaPhysicsMath.calculateSphCohesionPullForce(
@@ -852,10 +862,10 @@ fun LavaLamp(
                             val fx = (dx / dist) * pullForce
                             val fy = (dy / dist) * pullForce
                             
-                            blobI.vx += fx * currentPhysicsConfig.smoothingWeight
-                            blobI.vy += fy * currentPhysicsConfig.smoothingWeight
-                            blobJ.vx -= fx * currentPhysicsConfig.smoothingWeight
-                            blobJ.vy -= fy * currentPhysicsConfig.smoothingWeight
+                            blobI.vx += fx * stepImpulseWeight
+                            blobI.vy += fy * stepImpulseWeight
+                            blobJ.vx -= fx * stepImpulseWeight
+                            blobJ.vy -= fy * stepImpulseWeight
                         }
 
                         // Physical Color Mixing
@@ -909,7 +919,7 @@ fun LavaLamp(
                     if (currentFluidImage == null) {
                         tiltForceY = tiltForceY.coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
                     }
-                    if (currentFluidImage != null && !currentEnableTiltDeform) {
+                    if (reducedMotionVal || (currentFluidImage != null && !currentEnableTiltDeform)) {
                         tiltForceX = 0f
                         tiltForceY = 0f
                     }
@@ -957,8 +967,8 @@ fun LavaLamp(
                         vyInput += LavaPhysicsMath.calculateSpringRestorationForce(ry, currentImageRestoration)
                     }
 
-                    blob.vx = LavaPhysicsMath.integrateVelocity(blob.vx, vxInput, currentPhysicsConfig.damping, currentPhysicsConfig.smoothingWeight)
-                    blob.vy = LavaPhysicsMath.integrateVelocity(blob.vy, vyInput, currentPhysicsConfig.damping, currentPhysicsConfig.smoothingWeight)
+                    blob.vx = LavaPhysicsMath.integrateVelocity(blob.vx, vxInput, stepDamping, stepForceWeight)
+                    blob.vy = LavaPhysicsMath.integrateVelocity(blob.vy, vyInput, stepDamping, stepForceWeight)
 
                     // Speed Clamping (Viscosity Limit to prevent liquid from disintegrating or scattering)
                     val maxSpeed = 380f
@@ -977,6 +987,7 @@ fun LavaLamp(
 
                     // G. Obstacle Collision Deflection (Slide and deflect smoothly around rectangular UI obstacles)
                     val obstaclesCount = currentObstacles.size
+                    val obstaclePush = 1f - LavaPhysicsMath.scaleDamping(0.85f, stepScale)
                     for (oIdx in 0 until obstaclesCount) {
                         val rect = currentObstacles[oIdx]
                         val closestX = blob.x.coerceIn(rect.left, rect.right)
@@ -990,13 +1001,13 @@ fun LavaLamp(
                             if (dist < contactRadius) {
                                 val overlap = contactRadius - dist
                                 // Push position slightly outside
-                                blob.x += (dx / dist) * overlap * 0.15f
-                                blob.y += (dy / dist) * overlap * 0.15f
+                                blob.x += (dx / dist) * overlap * obstaclePush
+                                blob.y += (dy / dist) * overlap * obstaclePush
                                 
                                 // Apply deflection velocity normal to the obstacle surface
                                 val pushForce = (overlap / contactRadius) * 550f
-                                blob.vx += (dx / dist) * pushForce * currentPhysicsConfig.smoothingWeight
-                                blob.vy += (dy / dist) * pushForce * currentPhysicsConfig.smoothingWeight
+                                blob.vx += (dx / dist) * pushForce * stepImpulseWeight
+                                blob.vy += (dy / dist) * pushForce * stepImpulseWeight
                             }
                         } else {
                             // Blob center is inside the rectangle; eject it to the closest edge
@@ -1025,11 +1036,9 @@ fun LavaLamp(
                         val minX = centerX - activeGlassWidth / 2f + currentRadius
                         val maxX = centerX + activeGlassWidth / 2f - currentRadius
 
-                        if (blob.x < minX) {
-                            blob.x = minX
-                            blob.vx *= -0.15f
-                        } else if (blob.x > maxX) {
-                            blob.x = maxX
+                        val boundedX = LavaPhysicsMath.clampBetweenWalls(blob.x, minX, maxX)
+                        if (boundedX != blob.x) {
+                            blob.x = boundedX
                             blob.vx *= -0.15f
                         }
 
@@ -1055,10 +1064,7 @@ fun LavaLamp(
                 if (currentEnableParticles && particles.isNotEmpty()) {
                     val particlesCount = particles.size
                     val blobsCount = blobs.size
-                    val lampWidth = width * 0.55f
-                    val lampHeight = height * 0.75f
-                    val glassTop = centerY - lampHeight / 2f
-                    val glassBottom = centerY + lampHeight / 2f
+                    val particleDrag = LavaPhysicsMath.scaleDamping(0.90f, stepScale)
                     
                     for (pIdx in 0 until particlesCount) {
                         val p = particles[pIdx]
@@ -1070,8 +1076,8 @@ fun LavaLamp(
                         }
                         
                         // Device tilt sloshing force on micro-dust
-                        val tiltForceX = sensorHolder.tiltX * 2.5f
-                        val tiltForceY = sensorHolder.tiltY
+                        val tiltForceX = if (reducedMotionVal) 0f else sensorHolder.tiltX * 2.5f
+                        val tiltForceY = if (reducedMotionVal) 0f else sensorHolder.tiltY
                             .coerceIn(-MAX_PARTICLE_VERTICAL_TILT_FORCE, MAX_PARTICLE_VERTICAL_TILT_FORCE)
                         
                         p.vx += tiltForceX * delta
@@ -1100,8 +1106,8 @@ fun LavaLamp(
                         }
                         
                         // Apply liquid viscosity drag on particles
-                        p.vx *= 0.90f
-                        p.vy *= 0.90f
+                        p.vx *= particleDrag
+                        p.vy *= particleDrag
                         
                         // Apply position updates
                         p.x += p.vx * delta
@@ -1146,8 +1152,9 @@ fun LavaLamp(
     // 4. Pre-generate micro-grain noise bitmap for tactile matte finish.
     // Uses ALPHA_8 (1 byte/pixel instead of 4) and a remembered Paint+BitmapShader so the
     // shader/paint are not reallocated on every draw.
-    val noiseBitmap = remember(noiseOverlay) {
-        if (!noiseOverlay) null else LavaRenderUtils.generateNoiseBitmap()
+    val showNoise = noiseOverlay && containerMode == LavaContainerMode.GLASS_BOTTLE && glassStyle == LavaGlassStyle.REALISTIC_3D
+    val noiseBitmap = remember(showNoise) {
+        if (!showNoise) null else LavaRenderUtils.generateNoiseBitmap()
     }
 
     val noisePaint = remember(noiseBitmap) {
@@ -1391,20 +1398,24 @@ fun LavaLamp(
                         }
                     } else if (containerMode == LavaContainerMode.GLASS_BOTTLE) lampHeight * 0.7f else height * 0.7f
                     
+                    val scaleOscillation = if (reducedMotion) 0f else 0.12f
+                    // 0 disables the reaction; above 1 only the dance speed keeps increasing
+                    val audioResponse = audioInfluence.coerceAtMost(1f)
+
                     blobs.forEachIndexed { index, blob ->
                         if (blob.x == -1f) return@forEachIndexed
 
-                        val pulseFactor = if (pulseSpeed > 0f) (1f + 0.15f * sin(time * pulseSpeed)) else 1f
+                        val pulseFactor = if (pulseSpeed > 0f && !reducedMotion) (1f + 0.15f * sin(time * pulseSpeed)) else 1f
                         
                         // Dynamic frequency scale factor mapping
                         val bandValue = if (currentAudioBands.isNotEmpty()) {
-                            currentAudioBands[index % currentAudioBands.size].coerceIn(0f, 1f)
+                            currentAudioBands[index % currentAudioBands.size].coerceIn(0f, 1f) * audioResponse
                         } else {
                             0f
                         }
                         
                         val audioScaleFactor = 1f + bandValue * 1.5f
-                        var radius = blob.baseRadius * blobScale * pulseFactor * audioScaleFactor * (1f + 0.12f * sin(drawTime * blob.scaleSpeed + blob.scalePhase))
+                        var radius = blob.baseRadius * blobScale * pulseFactor * audioScaleFactor * (1f + scaleOscillation * sin(drawTime * blob.scaleSpeed + blob.scalePhase))
 
                         if (blob.connectedBlobId != -1) {
                             var sibling: LavaBlob? = null
