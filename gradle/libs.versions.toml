@@ -17,6 +17,11 @@ binaryCompatibilityValidator = "0.18.1"
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+# Android 11 and 14 are what tests name in @Config(sdk = ...), and Robolectric always needs the newest that it knows.
+# Each release of Robolectric needs certain builds of them.
+robolectric-android-30 = { group = "org.robolectric", name = "android-all-instrumented", version = "11-robolectric-6757853-i7" }
+robolectric-android-34 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
+robolectric-android-35 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
