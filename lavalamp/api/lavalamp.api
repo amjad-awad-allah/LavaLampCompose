@@ -86,6 +86,29 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaBlob {
 	public final fun setY (F)V
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaButtonColors {
+	public static final field $stable I
+	public synthetic fun <init> (JLjava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlobs ()Ljava/util/List;
+	public final fun getContainer-0d7_KjU ()J
+	public final fun getContent-0d7_KjU ()J
+	public fun hashCode ()I
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaButtonDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaButtonDefaults;
+	public final fun colors-4WTKRHQ (Ljava/util/List;J)Lio/github/amjad_awad_allah/lavalamp/LavaButtonColors;
+	public static synthetic fun colors-4WTKRHQ$default (Lio/github/amjad_awad_allah/lavalamp/LavaButtonDefaults;Ljava/util/List;JILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaButtonColors;
+	public final fun getContentPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getShape ()Landroidx/compose/ui/graphics/Shape;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaButtonKt {
+	public static final fun LavaButton (Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLandroidx/compose/ui/graphics/Shape;Lio/github/amjad_awad_allah/lavalamp/LavaButtonColors;Landroidx/compose/foundation/layout/PaddingValues;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Lkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaContainerMode : java/lang/Enum {
 	public static final field AMBIENT_BACKGROUND Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 	public static final field GLASS_BOTTLE Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;

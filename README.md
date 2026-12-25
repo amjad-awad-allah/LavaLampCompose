@@ -119,6 +119,19 @@ LavaLoadingIndicator(progress = { uploaded })   // From 0f to 1f
 - `reducedMotion = true` calms the motion, and "Remove animations" in the system settings stops it.
 - On API 30 and lower the drops overlap softly instead of melting together.
 
+### Button
+
+```kotlin
+LavaButton(onClick = { save() }) { contentColor ->
+    Text("Save", color = contentColor)
+}
+```
+
+- The liquid gathers under the finger and swings back. Frames are only drawn while it moves.
+- `LavaButtonDefaults.colors(palette)` adjusts any palette until black or white text on it reaches a contrast of 4.5. Use `LavaButtonColors` to set exact colors yourself.
+- It is a regular button for touch, keyboard, and screen readers, at least 48 dp high.
+- `reducedMotion = true` calms the motion, and "Remove animations" in the system settings stops it.
+
 ---
 
 ## Configuration & API Reference
@@ -528,6 +541,7 @@ The repository includes a companion showcase application in the `app` module dem
 
 ### [v2.7.0] - Unreleased
 - **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
+- **Button**: New `LavaButton`, filled with liquid that reacts to the finger, with legible colors from any palette.
 - **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
 - **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
 - **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.
