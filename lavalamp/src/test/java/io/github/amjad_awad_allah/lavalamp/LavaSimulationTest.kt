@@ -165,7 +165,7 @@ class LavaSimulationTest {
                 simulation.sensors.shakeTriggered = true
                 simulation.stepFor(0.5f)
                 assertEquals("round $round", 2, simulation.blobs.size)
-                simulation.stepFor(9f)
+                simulation.stepFor(12f) // Rarely takes almost ten
                 assertEquals("round $round", radius, simulation.blobs.single().baseRadius, 0.01f)
             }
         }

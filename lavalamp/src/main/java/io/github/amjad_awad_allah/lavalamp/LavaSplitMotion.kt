@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The border between the two liquids of a [LavaSplitChoice]. All lengths are in widths of the component, with the
+ * The border between the two liquids of a [LavaSplitChoice], which touch each other everywhere. All lengths are in widths of the component, with the
  * start side on the left. Pulls to the right belong to the start side and are positive.
  */
 internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
@@ -35,7 +35,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
     /** Where a drop comes out that no finger pulls. */
     var middleY = 0.5f
 
-    /** 0 while there is a gap between the liquids, growing from the place where they met. */
+    /** From 0 to 1 once a drop was pulled far enough for the liquids to mix. */
     var joined = 0f
         private set
 
@@ -75,7 +75,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
      * Pulls a drop out of the pressed side.
      *
      * @param distance how far the finger moved towards the other side since it was pressed.
-     * @return the side if its drop has now reached the other one.
+     * @return the side if its drop is now far enough in the other one.
      */
     fun drag(distance: Float, y: Float): LavaSplitSide? {
         val side = held ?: return null
@@ -123,7 +123,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
             val dt = left.coerceAtMost(SUBSTEP_SECONDS)
             left -= dt
             val finger = held
-            // Both drops stay together until the liquids around them have met as well
+            // The drop stays where it is until its liquid follows
             val reaching = choice.takeIf { !hasMet || joined < 0.4f }
             val pullTarget = when {
                 reaching != null -> reaching.direction * REACH * if (hasMet) 1f else 1.1f
@@ -138,7 +138,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
 
             joined = (joined + (if (hasMet) dt / JOIN_SECONDS else -dt / PART_SECONDS)).coerceIn(0f, 1f)
             if (hasMet && mixTime < MIX_SECONDS) mixTime += dt
-            // The colors first meet, then one spreads
+            // The drop first settles in, then its liquid spreads
             val levelTarget = if (choice == null || joined > 0.35f) restingLevel() else 0.5f
             levelVelocity += spring(levelTarget - level, levelVelocity, if (choice != null) 30f else 55f, if (isCalm || choice != null) 1f else 0.7f) * dt
             level += levelVelocity * dt
@@ -146,11 +146,17 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         tick++
     }
 
-    /** Right end of the start side at a height of [y]. */
-    fun startEdge(y: Float, hasDrop: Boolean): Float = if (pull >= 0f) pullingEdge(y, hasDrop) else givingEdge(y, hasDrop)
-
-    /** Left end of the end side at a height of [y]. */
-    fun endEdge(y: Float, hasDrop: Boolean): Float = if (pull >= 0f) givingEdge(y, hasDrop) else pullingEdge(y, hasDrop)
+    /**
+     * Where the start side ends and the end side begins at a height of [y].
+     *
+     * @param hasDrop whether a separate drop is drawn at the tip of a pull, which the border only has to follow.
+     */
+    fun edge(y: Float, hasDrop: Boolean): Float {
+        val reach = if (hasDrop) pull * 0.62f else pull + direction() * dropRadius * SOLID_SCALE
+        // What the drop pushes away flows back next to it
+        val aside = pull * SIDE_FLOW * (bell(y - pullY + SIDE_DISTANCE, SIDE_WIDTH) + bell(y - pullY - SIDE_DISTANCE, SIDE_WIDTH))
+        return border(y) + reach * bell(y - pullY, DROP_RADIUS * 1.15f) - aside
+    }
 
     /** Radius of the drop at the end of the pull. */
     val dropRadius: Float get() = DROP_RADIUS * smooth(abs(pull) / DROP_RADIUS)
@@ -158,51 +164,50 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
     val dropX: Float get() = border(pullY) + pull
 
     /**
-     * Calls [draw] for all drops besides the liquids themselves, with the place, the radius, and the color: 0 for that
-     * of the start side, 1 for that of the end side, and a mixture in between.
+     * Calls [draw] for all drops besides the liquids themselves, with the place, the radius, and the side whose liquid
+     * they are made of. Later ones cover earlier ones.
      */
-    fun forEachDrop(draw: (x: Float, y: Float, radius: Float, mixture: Float) -> Unit) {
-        val own = if (pull >= 0f) 0f else 1f
-        val direction = direction()
+    fun forEachDrop(draw: (x: Float, y: Float, radius: Float, side: LavaSplitSide) -> Unit) {
+        val own = if (pull >= 0f) LavaSplitSide.START else LavaSplitSide.END
         val reach = abs(pull) / REACH
         if (!isCalm) {
             // Some drops always change sides
             for (i in 0 until TRAVELLERS) {
-                val way = travellerWay(i)
-                val radius = TRAVELLER_RADIUS * smooth((1f - abs(way)) / 0.35f) * calmness()
-                if (radius > 0f) draw(travellerX(i), travellerY(i), radius, smooth((way * travellerDirection(i) + 0.4f) / 0.8f))
+                val radius = TRAVELLER_RADIUS * smooth((1f - abs(travellerWay(i))) / 0.25f) * calmness()
+                if (radius > 0f) draw(travellerX(i), travellerY(i), radius, travellerSide(i))
             }
         }
         if (dropRadius > 0f && !isApart()) {
+            // The other side sends one past each side of the drop that is pulled
+            val answer = smooth((reach - 0.25f) / 0.7f)
+            val answerRadius = ANSWER_RADIUS * answer * calmness()
+            if (answerRadius > 0f) {
+                for (i in -1..1 step 2) {
+                    val y = pullY + i * (SIDE_DISTANCE - 0.02f * answer) + 0.02f * sin(time * 3f + i)
+                    draw(border(y) - pull * (0.2f + 0.4f * answer), y, answerRadius, own.other)
+                }
+            }
             // Smaller ones trail behind the one that is pulled
             for (i in 0 until TRAIL) {
                 val sway = 0.03f * sin(time * (3f + i) + i * 2.4f)
                 val at = border(pullY) + pull * (0.38f + 0.24f * i)
-                draw(at, pullY + sway, 0.036f * smooth(reach * 1.6f - i * 0.3f) * calmness(), own)
+                val radius = 0.036f * smooth(reach * 1.6f - i * 0.3f) * calmness()
+                if (radius > 0f) draw(at, pullY + sway, radius, own)
             }
-            draw(dropX, pullY, dropRadius, own + direction * 0.25f * smooth(joined * 3f))
-            // The other side sends one to meet it
-            val answer = answer()
-            if (answer > 0f) {
-                val distance = dropRadius + ANSWER_RADIUS + ANSWER_ROOM * (1f - answer) - 0.02f
-                val radius = ANSWER_RADIUS * answer * (1f - smooth((joined - 0.4f) * 2f))
-                draw(dropX + direction * distance, pullY + 0.02f * sin(time * 4f), radius, 1f - own - direction * 0.25f * answer * answer)
-            }
+            draw(dropX, pullY, dropRadius, own)
         }
         val chosen = choice
         if (chosen != null && !isCalm && mixTime > 0f && mixTime < MIX_SECONDS) {
             // The chosen liquid breaks out all over the other one, and what is left of that swims in it for a while
             for (i in 0 until ISLANDS) {
-                val isChosen = i % 2 == 0
                 val start = i * 0.045f
                 val rise = smooth((mixTime - start) / 0.35f)
                 val fall = 1f - smooth((mixTime - start - 0.75f) / 0.85f)
                 val away = 0.08f + 0.40f * ((i * 0.618f) % 1f) // From the middle into the side that loses
                 val x = 0.5f + chosen.direction * (away + 0.1f * mixTime) + 0.03f * sin(time * 2f + i)
                 val y = ((i * 0.381f + 0.12f) % 1f) * middleY * 2f + 0.03f * sin(time * 2.4f + i * 1.9f)
-                val radius = (0.07f + 0.05f * ((i * 0.27f) % 1f)) * rise * fall
-                val color = if ((chosen == LavaSplitSide.START) == isChosen) 0f else 1f
-                if (radius > 0f) draw(x, y, radius, color)
+                val radius = (0.08f + 0.05f * ((i * 0.27f) % 1f)) * rise * fall
+                if (radius > 0f) draw(x, y, radius, if (i % 2 == 0) chosen else chosen.other)
             }
         }
     }
@@ -214,7 +219,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         return 0.4f * s + 0.6f * s * s * s
     }
 
-    private fun travellerDirection(index: Int) = if (index % 2 == 0) 1f else -1f
+    private fun travellerSide(index: Int) = if (index % 2 == 0) LavaSplitSide.START else LavaSplitSide.END
 
     private fun travellerY(index: Int): Float {
         // Another place on every way
@@ -223,25 +228,12 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         return (0.08f + 0.84f * place) * middleY * 2f + 0.02f * sin(time * 1.3f + index)
     }
 
-    private fun travellerX(index: Int) = border(travellerY(index)) + travellerWay(index) * travellerDirection(index) * 0.17f
+    private fun travellerX(index: Int) = border(travellerY(index)) + travellerWay(index) * travellerSide(index).direction * 0.17f
 
     /** The drops that wander by themselves make room for a finger and for the flood. */
     private fun calmness() = if (choice != null) 1f - smooth(joined * 2f) else 1f
 
     private fun isApart() = choice != null && joined > 0.95f
-
-    /** How far the other side has come to meet the drop. */
-    private fun answer() = smooth((abs(pull) / REACH - 0.35f) / 0.6f)
-
-    /** Both edges stretch towards a drop that passes between them. */
-    private fun attraction(y: Float, hasDrop: Boolean): Float {
-        if (isCalm) return 0f
-        var sum = 0f
-        for (i in 0 until TRAVELLERS) {
-            sum += smooth(1.3f - 2.2f * abs(travellerWay(i))) * bell(y - travellerY(i), 0.05f)
-        }
-        return 0.26f * gapWidth(hasDrop) * sum.coerceAtMost(1f) * calmness()
-    }
 
     private fun border(y: Float): Float {
         val height = 1f + abs(levelVelocity) * 0.5f
@@ -254,33 +246,6 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         return level + waves * height + surge * fingers
     }
 
-    /** @param hasDrop whether a separate drop is drawn at the tip, which the edge only has to follow. */
-    private fun pullingEdge(y: Float, hasDrop: Boolean): Float {
-        val reach = if (hasDrop) pull * 0.62f else pull + direction() * dropRadius * SOLID_SCALE
-        return border(y) - direction() * (gap(y, hasDrop) / 2f - attraction(y, hasDrop)) + reach * bell(y - pullY, DROP_RADIUS * 1.15f)
-    }
-
-    /** The other liquid gives way, and in the end comes to meet the drop. */
-    private fun givingEdge(y: Float, hasDrop: Boolean): Float {
-        val room = if (hasDrop) DROP_ROOM * smooth(abs(pull) / DROP_RADIUS) else 0f
-        val answer = answer()
-        val guest = if (hasDrop) ANSWER_RADIUS * 1.5f * answer else 0f
-        val dent = pull + direction() * (dropRadius + room + guest)
-        val distance = gapWidth(hasDrop) / 2f + room + guest * 0.4f + DROP_RADIUS * 0.2f
-        val greeting = distance * answer * answer * (1f - smooth((joined - 0.3f) * 3f))
-        return border(y) + direction() * (gap(y, hasDrop) / 2f - attraction(y, hasDrop) - greeting * bell(y - pullY, DROP_RADIUS * 0.5f)) +
-            dent * bell(y - pullY, DROP_RADIUS * 1.7f)
-    }
-
-    private fun gap(y: Float, hasDrop: Boolean): Float {
-        if (joined == 0f) return gapWidth(hasDrop)
-        val distance = (abs(y - pullY) / MAX_HEIGHT).coerceAtMost(1f)
-        return gapWidth(hasDrop) * smooth((distance - joined * 1.4f + 0.4f) / 0.4f)
-    }
-
-    /** Melting makes both liquids a little wider, so they need more space between them. */
-    private fun gapWidth(hasDrop: Boolean) = if (hasDrop) 0.1f else 0.045f
-
     private fun direction() = if (pull < 0f) -1f else 1f
 
     private fun restingLevel() = 0.5f + (choice?.direction ?: 0f) * 0.62f
@@ -289,27 +254,27 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         distance * stiffness - velocity * 2f * damping * sqrt(stiffness)
 
     companion object {
-        /** How far a drop has to be pulled to touch the other side. */
+        /** How far a drop has to be pulled for the liquids to mix. */
         const val REACH = 0.24f
         const val DROP_RADIUS = 0.1f
 
         /** Size of the drops that the melting is made for. */
         const val MELT_RADIUS = 0.085f
-        private const val ANSWER_RADIUS = 0.065f
-        private const val ANSWER_ROOM = 0.06f
+        private const val ANSWER_RADIUS = 0.075f
         private const val TRAIL = 2
         private const val TRAVELLERS = 4
-        private const val TRAVELLER_RADIUS = 0.05f
+        private const val TRAVELLER_RADIUS = 0.062f
         private const val TRAVEL_SECONDS = 5.5f
         private const val ISLANDS = 14
         private const val MIX_SECONDS = 2.4f
 
-        /** Free space around the drop on its way. */
-        private const val DROP_ROOM = 0.03f
+        /** How the liquids flow back above and below a drop that is pulled. */
+        private const val SIDE_FLOW = 0.3f
+        private const val SIDE_DISTANCE = 0.23f
+        private const val SIDE_WIDTH = 0.09f
         private const val PRESS_PULL = 0.035f
         private const val JOIN_SECONDS = 0.45f
         private const val PART_SECONDS = 0.25f
-        private const val MAX_HEIGHT = 2f
         private const val SUBSTEP_SECONDS = 1f / 240f
         private const val MAX_STEP_SECONDS = 0.066f
 
@@ -326,3 +291,4 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
 }
 
 private val LavaSplitSide.direction: Float get() = if (this == LavaSplitSide.START) 1f else -1f
+private val LavaSplitSide.other: LavaSplitSide get() = if (this == LavaSplitSide.START) LavaSplitSide.END else LavaSplitSide.START
