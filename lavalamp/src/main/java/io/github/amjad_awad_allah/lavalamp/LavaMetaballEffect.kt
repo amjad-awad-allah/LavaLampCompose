@@ -49,9 +49,14 @@ internal object LavaMetaballEffect {
      */
     var allowOnEmulator = false
 
-    /** Compiled once for the whole app. Effects copy the uniforms on creation, so they can share it. */
-    @get:RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private val shader by lazy(LazyThreadSafetyMode.NONE) { RuntimeShader(AGSL_SHADER) }
+    /**
+     * Compiled on first use, once for the whole app. Effects copy the uniforms on creation, so they can share it.
+     * An object of its own, so that older devices never load it.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private object SharedShader {
+        val shader = RuntimeShader(AGSL_SHADER)
+    }
 
     /**
      * @return the effect for the blob layer, or null if this device draws plain circles. It holds a snapshot of
@@ -76,6 +81,7 @@ internal object LavaMetaballEffect {
         // pixels, so they are measured over a whole pixel and the difference is scaled back.
         val idealStep = 2f * melt.scale
         val sampleStep = idealStep.coerceAtLeast(1f)
+        val shader = SharedShader.shader
         shader.apply {
             setFloatUniform("threshold", melt.shaderThreshold)
             setFloatUniform("refractionStrength", config.refractionStrength * melt.scale)
