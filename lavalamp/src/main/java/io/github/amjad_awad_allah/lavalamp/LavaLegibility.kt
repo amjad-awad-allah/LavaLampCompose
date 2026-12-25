@@ -17,9 +17,25 @@ private const val SPECULAR = 0.06f
 internal val LegibleLight = LavaShaderConfig(specularIntensity = SPECULAR)
 
 /** Black or white, whichever needs less adjustment of [palette] to be readable on it. */
-internal fun legibleContentColor(palette: List<Color>): Color {
-    fun score(content: Color) = palette.sumOf { contrast(it, content).coerceAtMost(COMFORTABLE_CONTRAST).toDouble() }
-    return if (score(Color.White) >= score(Color.Black)) Color.White else Color.Black
+internal fun legibleContentColor(palette: List<Color>): Color = contentColors.getOrCompute(palette) { colors ->
+    fun score(content: Color) = colors.sumOf { contrast(it, content).coerceAtMost(COMFORTABLE_CONTRAST).toDouble() }
+    if (score(Color.White) >= score(Color.Black)) Color.White else Color.Black
+}
+
+private val contentColors = LavaPaletteCache<Color>()
+
+/**
+ * Remembers what was computed for the last few palettes. Legible colors are worked out in default arguments, so
+ * without this every card that scrolls into a list would repeat it. Safe to use from any thread.
+ */
+internal class LavaPaletteCache<T : Any> {
+    private val results = LavaRecentMap<Pair<List<Color>, Color>, T>(limit = 16)
+
+    fun getOrCompute(palette: List<Color>, content: Color = Color.Unspecified, compute: (List<Color>) -> T): T {
+        val colors = palette.toList() // The caller may change its list later
+        val key = colors to content
+        return synchronized(results) { results[key] ?: compute(colors).also { results[key] = it } }
+    }
 }
 
 /** This color, darkened or lightened as far as needed for [content] to be readable on liquid that has it. */

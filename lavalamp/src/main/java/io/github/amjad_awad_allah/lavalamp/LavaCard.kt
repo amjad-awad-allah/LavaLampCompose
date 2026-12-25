@@ -78,11 +78,13 @@ object LavaCardDefaults {
     fun colors(
         palette: List<Color> = LavaLampStyle.CYBERPUNK.colors,
         content: Color = legibleContentColor(palette)
-    ): LavaCardColors {
-        val legible = palette.map { it.legibleBehind(content) }
+    ): LavaCardColors = cache.getOrCompute(palette, content) { colors ->
+        val legible = colors.map { it.legibleBehind(content) }
         val container = containerBehind(legible, content)
-        return LavaCardColors(container = container, blobs = legible.map { lerp(it, container, 0.3f) }, content = content)
+        LavaCardColors(container = container, blobs = legible.map { lerp(it, container, 0.3f) }, content = content)
     }
+
+    private val cache = LavaPaletteCache<LavaCardColors>()
 }
 
 /**

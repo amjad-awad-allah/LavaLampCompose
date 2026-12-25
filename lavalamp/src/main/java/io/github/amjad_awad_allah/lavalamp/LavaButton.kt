@@ -80,10 +80,12 @@ object LavaButtonDefaults {
     fun colors(
         palette: List<Color> = LavaLampStyle.CYBERPUNK.colors,
         content: Color = legibleContentColor(palette)
-    ): LavaButtonColors {
-        val blobs = palette.map { it.legibleBehind(content) }
-        return LavaButtonColors(container = containerBehind(blobs, content), blobs = blobs, content = content)
+    ): LavaButtonColors = cache.getOrCompute(palette, content) { colors ->
+        val blobs = colors.map { it.legibleBehind(content) }
+        LavaButtonColors(container = containerBehind(blobs, content), blobs = blobs, content = content)
     }
+
+    private val cache = LavaPaletteCache<LavaButtonColors>()
 }
 
 /**

@@ -71,9 +71,7 @@ internal object LavaMetaballEffect {
     }
 
     /** Effects never change, so cards of the same size in a list can share one. */
-    private val recent = object : LinkedHashMap<Pair<LavaMelt, LavaShaderConfig>, RenderEffect>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: Map.Entry<Pair<LavaMelt, LavaShaderConfig>, RenderEffect>) = size > 12
-    }
+    private val recent = LavaRecentMap<Pair<LavaMelt, LavaShaderConfig>, RenderEffect>(limit = 12)
 
     private fun build(melt: LavaMelt, shaderConfig: LavaShaderConfig): RenderEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null

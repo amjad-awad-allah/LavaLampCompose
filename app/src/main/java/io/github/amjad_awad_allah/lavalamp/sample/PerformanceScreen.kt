@@ -2,6 +2,7 @@ package io.github.amjad_awad_allah.lavalamp.sample
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -10,6 +11,8 @@ import android.view.FrameMetrics
 import android.view.Window
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +40,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.amjad_awad_allah.lavalamp.LavaCard
+import io.github.amjad_awad_allah.lavalamp.LavaCardDefaults
 import io.github.amjad_awad_allah.lavalamp.LavaLamp
 import io.github.amjad_awad_allah.lavalamp.LavaQuality
 import io.github.amjad_awad_allah.lavalamp.rememberLavaLampState
@@ -55,14 +61,15 @@ private enum class Scenario(val label: String) {
     MEDIUM("Lamp, medium"),
     LOW("Lamp, low"),
     CARDS("Cards"),
+    PLAIN_SCROLLING("Plain cards, scrolling"),
     SCROLLING("Cards, scrolling")
 }
 
-/** Every lamp is measured twice, in mirrored order, so that a phone that gets warmer does not favor one of them. */
-private val Schedule = with(Scenario.entries.take(4)) { this + reversed() } + Scenario.CARDS + Scenario.SCROLLING
+/** Everything is measured twice, in mirrored order, so that a phone that gets warmer does not favor one of them. */
+private val Schedule = Scenario.entries + Scenario.entries.reversed()
 
 private const val SETTLE_MILLIS = 3000L
-private const val MEASURE_SECONDS = 12
+private const val MEASURE_SECONDS = 10
 
 /** What was seen of one scenario, over all its runs. */
 private class Measurement {
@@ -70,7 +77,8 @@ private class Measurement {
     val refreshes = HashSet<Long>()
     val totals = mutableListOf<Long>()
     val gpu = mutableListOf<Long>()
-    var late = 0
+    val ui = mutableListOf<Long>()
+    var refreshRate = 0f
     val currents = mutableListOf<Long>()
 }
 
@@ -86,7 +94,9 @@ fun PerformanceScreen(onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         when (running) {
             null -> {}
-            Scenario.CARDS, Scenario.SCROLLING -> Cards(isScrolling = running == Scenario.SCROLLING)
+            Scenario.CARDS -> key(step) { Cards(isScrolling = false) }
+            Scenario.PLAIN_SCROLLING -> key(step) { Cards(isScrolling = true, isPlain = true) }
+            Scenario.SCROLLING -> key(step) { Cards(isScrolling = true) }
             else -> key(step) {
                 LavaLamp(
                     sensorReactive = false,
@@ -106,7 +116,7 @@ fun PerformanceScreen(onBack: () -> Unit) {
             ) {
                 TextButton(onClick = onBack) { Text("Back") }
                 Text(
-                    "Takes two and a half minutes. Unplug the charger, turn off battery saver, and do not touch the screen.",
+                    "Takes three minutes. Unplug the charger, turn off battery saver, and do not touch the screen.",
                     color = Color.White
                 )
                 Button(onClick = { step = 0 }) { Text("Start") }
@@ -130,30 +140,47 @@ fun PerformanceScreen(onBack: () -> Unit) {
             delay(SETTLE_MILLIS)
             measure(activity, measurements.getValue(Schedule[index]))
         }
-        val refreshRate = view.display?.refreshRate ?: 0f
-        report = "${Build.MODEL}, Android ${Build.VERSION.RELEASE}, %.0f Hz\n\n".format(refreshRate) +
+        val isDebuggable = activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        report = "${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${if (isDebuggable) "debug build (slower)" else "release build"}\n\n" +
             measurements.entries.joinToString("\n\n") { (scenario, measurement) -> "${scenario.label}\n${measurement.describe()}" }
         step = -1
     }
 }
 
 @Composable
-private fun Cards(isScrolling: Boolean) {
+private fun Cards(isScrolling: Boolean, isPlain: Boolean = false) {
     val list = rememberLazyListState()
+    val density = LocalDensity.current
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Low enough for about ten to be visible at once
         items(60) { index ->
-            LavaCard(Modifier.fillMaxWidth().height(72.dp)) { color -> Text("Card $index", color = color) }
+            val modifier = Modifier.fillMaxWidth().height(72.dp)
+            if (isPlain) {
+                Box(modifier.clip(LavaCardDefaults.Shape).background(Color.DarkGray).padding(LavaCardDefaults.ContentPadding)) {
+                    Text("Card $index", color = Color.White)
+                }
+            } else {
+                LavaCard(modifier) { color -> Text("Card $index", color = color) }
+            }
         }
     }
     LaunchedEffect(list, isScrolling) {
-        var distance = 1500f
+        // At a constant speed, so that every refresh of the display needs a new frame
+        var distance = with(density) { 2000.dp.toPx() }
         while (isScrolling) {
-            list.animateScrollBy(distance)
+            list.animateScrollBy(distance, tween(durationMillis = 2000, easing = LinearEasing))
             distance = -distance
         }
     }
 }
+
+/** The part of a frame that runs on the main thread, where compositions happen. */
+private val UiWork = listOf(
+    FrameMetrics.INPUT_HANDLING_DURATION,
+    FrameMetrics.ANIMATION_DURATION,
+    FrameMetrics.LAYOUT_MEASURE_DURATION,
+    FrameMetrics.DRAW_DURATION
+)
 
 /** Adds what the window does in the next seconds to [result]. */
 private suspend fun measure(activity: Activity, result: Measurement) {
@@ -162,12 +189,9 @@ private suspend fun measure(activity: Activity, result: Measurement) {
         val isNew = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             result.refreshes.add(metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP))
         if (isNew) {
-            val total = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-            result.totals += total
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                result.gpu += metrics.getMetric(FrameMetrics.GPU_DURATION)
-                if (total > metrics.getMetric(FrameMetrics.DEADLINE)) result.late++
-            }
+            result.totals += metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+            result.ui += UiWork.sumOf { metrics.getMetric(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) result.gpu += metrics.getMetric(FrameMetrics.GPU_DURATION)
         }
     }
     val battery = activity.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -182,17 +206,17 @@ private suspend fun measure(activity: Activity, result: Measurement) {
         activity.window.removeOnFrameMetricsAvailableListener(listener)
     }
     result.seconds += MEASURE_SECONDS
+    result.refreshRate = activity.window.decorView.display?.refreshRate ?: 0f
 }
 
 private fun Measurement.describe(): String = buildString {
-    append("frames/s %.0f".format(totals.size / seconds.toFloat()))
+    append("frames/s %.0f of %.0f".format(totals.size / seconds.toFloat(), refreshRate))
     if (totals.isNotEmpty()) {
-        totals.sort()
-        append(", ms %.1f, slowest 5%% %.1f".format(totals.average() / 1e6, totals[totals.size * 95 / 100] / 1e6))
+        append("\nframe ms ${totals.averageAndSlowest()}")
+        append("\nmain thread ms ${ui.averageAndSlowest()}")
     }
     if (gpu.isNotEmpty()) {
         append("\ngpu ms per frame %.1f, per second %.0f".format(gpu.average() / 1e6, gpu.sum() / 1e6 / seconds))
-        append("\nlate frames %.0f%%".format(late * 100f / totals.size))
     }
     // Some devices report milliamperes instead of the documented microamperes. The median ignores short peaks.
     if (currents.isEmpty()) return@buildString
@@ -200,3 +224,6 @@ private fun Measurement.describe(): String = buildString {
     val current = currents[currents.size / 2].let { if (it > 20_000) it / 1000 else it }
     append("\nbattery $current mA")
 }
+
+private fun List<Long>.averageAndSlowest(): String =
+    "%.1f, slowest 5%% %.1f".format(average() / 1e6, sorted()[size * 95 / 100] / 1e6)
