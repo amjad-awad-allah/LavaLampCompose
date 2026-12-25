@@ -163,6 +163,14 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             }
 
             item {
+                NavCard(
+                    emoji = "🧩", title = "Ready-Made Components",
+                    desc = "Loading indicator, button, and theme colors",
+                    accent = Color(0xFF7C4DFF)
+                ) { onNavigate(Screen.COMPONENTS) }
+            }
+
+            item {
                 Text("LIVE EXAMPLES", color = Color.White.copy(0.6f), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Start)
             }
 
@@ -257,12 +265,6 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             // Feature cards
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    NavCard(
-                        emoji = "🧩", title = "Ready-Made Components",
-                        desc = "Loading indicator, button, and theme colors",
-                        accent = Color(0xFF7C4DFF)
-                    ) { onNavigate(Screen.COMPONENTS) }
-
                     NavCard(
                         emoji = "🎬", title = "Cinematic Showcase",
                         desc = "Clean minimalist UI designed for screen recording",
