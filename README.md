@@ -15,6 +15,10 @@
   </tr>
 </table>
 
+A tour in one minute, with sound:
+
+https://github.com/user-attachments/assets/3c672a74-e6a8-4ee6-a729-2f6af13362a5
+
 > The published release is `2.6.0`. This page shows the upcoming version, which adds the ready-made components. See the [changelog](CHANGELOG.md).
 
 ## Installation
