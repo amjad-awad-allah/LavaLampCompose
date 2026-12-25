@@ -62,7 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-enum class Screen { HOME, SPLASH, LOGIN, CUSTOM_OBJECTS, SANDBOX, OBSTACLE_DEMO, FLUID_IMAGE_DEMO, AUDIO_REACTIVE, LINKEDIN_DEMO, COLOR_BLEND_DEMO, COMPONENTS }
+enum class Screen { HOME, SPLASH, LOGIN, CUSTOM_OBJECTS, SANDBOX, OBSTACLE_DEMO, FLUID_IMAGE_DEMO, AUDIO_REACTIVE, LINKEDIN_DEMO, COLOR_BLEND_DEMO, COMPONENTS, PERFORMANCE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                         Screen.LINKEDIN_DEMO  -> LinkedInDemoScreen { currentScreen = Screen.HOME }
                         Screen.COLOR_BLEND_DEMO -> ColorBlendDemoScreen { currentScreen = Screen.HOME }
                         Screen.COMPONENTS -> ComponentsScreen { currentScreen = Screen.HOME }
+                        Screen.PERFORMANCE -> PerformanceScreen { currentScreen = Screen.HOME }
                     }
                 }
             }
@@ -165,9 +166,16 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             item {
                 NavCard(
                     emoji = "🧩", title = "Ready-Made Components",
-                    desc = "Loading indicator, button, and theme colors",
+                    desc = "Loading indicator, button, card, theme colors, and control from code",
                     accent = Color(0xFF7C4DFF)
                 ) { onNavigate(Screen.COMPONENTS) }
+            }
+            item {
+                NavCard(
+                    emoji = "⏱️", title = "Performance Test",
+                    desc = "Measures what each quality level costs on this phone",
+                    accent = Color(0xFF26A69A)
+                ) { onNavigate(Screen.PERFORMANCE) }
             }
 
             item {

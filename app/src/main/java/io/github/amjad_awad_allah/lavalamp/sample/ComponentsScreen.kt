@@ -1,6 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp.sample
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -35,18 +37,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.amjad_awad_allah.lavalamp.LavaButton
 import io.github.amjad_awad_allah.lavalamp.LavaButtonDefaults
+import io.github.amjad_awad_allah.lavalamp.LavaCard
+import io.github.amjad_awad_allah.lavalamp.LavaCardDefaults
 import io.github.amjad_awad_allah.lavalamp.LavaContainerMode
 import io.github.amjad_awad_allah.lavalamp.LavaLamp
 import io.github.amjad_awad_allah.lavalamp.LavaLampColors
 import io.github.amjad_awad_allah.lavalamp.LavaLampStyle
 import io.github.amjad_awad_allah.lavalamp.LavaLoadingIndicator
+import io.github.amjad_awad_allah.lavalamp.LavaQuality
+import io.github.amjad_awad_allah.lavalamp.rememberLavaLampState
 import kotlinx.coroutines.delay
 
-/** The ready-made components of 2.7 in the colors of a light or dark theme. */
+/** The ready-made components in the colors of a light or dark theme. */
 @Composable
 fun ComponentsScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
@@ -88,10 +97,58 @@ fun ComponentsScreen(onBack: () -> Unit) {
                         colors = LavaLampColors(blobs = palette, background = scheme.surfaceVariant)
                     )
                 }
+                Section("Control from code") { ControlledLamp(palette, isCalm) }
+                Section("Card") { Cards(palette, isCalm) }
                 Section("Loading indicator") { LoadingIndicators(palette, isCalm) }
                 Section("Button") { Buttons(palette, isCalm) }
             }
         }
+    }
+}
+
+@Composable
+private fun ControlledLamp(palette: List<Color>, isCalm: Boolean) {
+    val lava = rememberLavaLampState()
+    val scheme = MaterialTheme.colorScheme
+    var quality by remember { mutableStateOf(LavaQuality.AUTO) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+
+    LavaLamp(
+        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(24.dp)).onSizeChanged { size = it },
+        blobCount = 5,
+        reducedMotion = isCalm,
+        colors = LavaLampColors(blobs = palette, background = scheme.surfaceVariant),
+        quality = quality,
+        state = lava
+    )
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(
+            onClick = { if (lava.isPaused) lava.resume() else lava.pause() },
+            label = { Text(if (lava.isPaused) "Resume" else "Pause") }
+        )
+        AssistChip(onClick = { lava.addBlob(Offset(size.width / 2f, size.height / 2f)) }, label = { Text("Add blob") })
+        AssistChip(onClick = lava::shake, label = { Text("Shake") })
+        AssistChip(onClick = lava::reset, label = { Text("Reset") })
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in LavaQuality.entries) {
+            FilterChip(
+                selected = quality == option,
+                onClick = { quality = option },
+                label = { Text(option.name.lowercase().replaceFirstChar(Char::uppercase)) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun Cards(palette: List<Color>, isCalm: Boolean) {
+    val colors = remember(palette) { LavaCardDefaults.colors(palette) }
+    LavaCard(Modifier.fillMaxWidth(), colors = colors, reducedMotion = isCalm) { color ->
+        Text("Balance", color = color)
+        Text("$ 1,240.00", color = color, style = MaterialTheme.typography.headlineLarge)
+        Spacer(Modifier.height(24.dp))
+        Text("Updated a minute ago", color = color, style = MaterialTheme.typography.bodySmall)
     }
 }
 
