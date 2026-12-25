@@ -104,7 +104,7 @@ To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors).
 ## Key Features
 
 - 💧 **Viscous Fluid Dynamics**: Organic metaballs that wander on paths of their own, meet, melt together, and part again, driven by buoyancy, SPH-style soft repulsion, and light cohesion.
-- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaPullToRefresh`, and `LavaTransition` between screens.
+- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, `LavaCard`, `LavaSwitch`, `LavaSlider`, `LavaNavigationBar`, `LavaPullToRefresh`, and `LavaTransition` between screens.
 - 🎨 **Theme Colors**: Seven presets, or the colors of your own light or dark theme, with smooth changes between them.
 - 🎛️ **Control from Code**: Pause and resume the lamp, add blobs, shake it, or start over.
 - 🔋 **Adaptive Quality**: Saves energy in battery saver mode, on a hot device, and when frames are late.
@@ -164,6 +164,47 @@ LavaCard(Modifier.fillMaxWidth()) { contentColor ->
 - At most 30 frames per second, on the same frames for all cards, and at `LavaQuality.MEDIUM` by default.
 - `LavaCardDefaults.colors(palette)` keeps text readable, like that of the button.
 - `reducedMotion = true` shows a still picture, and so does "Remove animations" in the system settings.
+
+### Switch
+
+```kotlin
+LavaSwitch(checked = isOn, onCheckedChange = { isOn = it })
+```
+
+- A drop flows to the other side and takes on the colors of the lamp.
+- The first of the `colors` is the drop, the second the track. `uncheckedColor` is for both while the switch is off.
+- In a row that is clickable as a whole, use `Modifier.toggleable` on the row and pass `onCheckedChange = null`.
+
+### Slider
+
+```kotlin
+LavaSlider(value = volume, onValueChange = { volume = it })
+LavaSlider(value = stars, onValueChange = { stars = it }, valueRange = 1f..5f, steps = 3)
+```
+
+- The drop stays exactly under the finger, and the liquid behind it follows.
+- `steps` counts the values between both ends, as in Material. `onValueChangeFinished` is called when the finger lifts.
+- It works with the arrow keys, is mirrored in right-to-left layouts, and does not get in the way of vertical scrolling.
+- Give it a name for screen readers with `Modifier.semantics { contentDescription = "Volume" }`.
+
+### Navigation Bar
+
+```kotlin
+LavaNavigationBar(
+    selectedIndex = tab,
+    itemCount = tabs.size,
+    onItemClick = { tab = it },
+    contentPadding = WindowInsets.navigationBars.asPaddingValues()
+) { index, contentColor ->
+    Icon(tabs[index].icon, contentDescription = null, tint = contentColor)
+    Text(tabs[index].name, color = contentColor)
+}
+```
+
+- A drop flows to the selected item. Works best with three to five.
+- `LavaNavigationBarDefaults.colors(palette, container)` keeps all items readable. Pass the surface color of your theme as the `container`.
+
+The switch, the slider, and the navigation bar only draw frames while the liquid moves. `reducedMotion = true` keeps the drop from stretching and swinging, "Remove animations" in the system settings makes it change places at once, and on API 30 and lower it has a plain edge.
 
 ### Pull to Refresh
 
@@ -667,6 +708,9 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 ---
 
 ## Changelog
+
+### [v3.2.0] - Unreleased
+- **Liquid controls**: `LavaSwitch`, `LavaSlider`, and `LavaNavigationBar`.
 
 ### [v3.1.0] - Unreleased
 - **Screen transition**: `LavaTransition` changes from one screen to the next behind a wave of liquid.

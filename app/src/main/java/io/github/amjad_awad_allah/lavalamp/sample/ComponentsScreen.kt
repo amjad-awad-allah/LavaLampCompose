@@ -15,14 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -42,6 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -55,6 +57,8 @@ import io.github.amjad_awad_allah.lavalamp.LavaLampColors
 import io.github.amjad_awad_allah.lavalamp.LavaLampStyle
 import io.github.amjad_awad_allah.lavalamp.LavaLoadingIndicator
 import io.github.amjad_awad_allah.lavalamp.LavaQuality
+import io.github.amjad_awad_allah.lavalamp.LavaSlider
+import io.github.amjad_awad_allah.lavalamp.LavaSwitch
 import io.github.amjad_awad_allah.lavalamp.rememberLavaLampState
 import kotlinx.coroutines.delay
 
@@ -79,8 +83,8 @@ fun ComponentsScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 TextButton(onClick = onBack) { Text("Back") }
-                Toggle("Dark theme", isDark) { isDark = it }
-                Toggle("Reduced motion", isCalm) { isCalm = it }
+                Toggle("Dark theme", isDark, palette) { isDark = it }
+                Toggle("Reduced motion", isCalm, palette) { isCalm = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (option in listOf(null, LavaLampStyle.CYBERPUNK, LavaLampStyle.VOLCANIC)) {
                         FilterChip(
@@ -180,7 +184,13 @@ private fun LoadingIndicators(palette: List<Color>, isCalm: Boolean) {
         }
         LavaLoadingIndicator(progress = { progress }, Modifier.size(80.dp), colors = palette, reducedMotion = isCalm)
     }
-    Slider(value = progress, onValueChange = { progress = it })
+    LavaSlider(
+        value = progress,
+        onValueChange = { progress = it },
+        modifier = Modifier.semantics { contentDescription = "Progress" },
+        colors = palette,
+        reducedMotion = isCalm
+    )
 }
 
 @Composable
@@ -212,10 +222,13 @@ private fun Buttons(palette: List<Color>, isCalm: Boolean) {
 }
 
 @Composable
-private fun Toggle(label: String, isOn: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun Toggle(label: String, isOn: Boolean, palette: List<Color>, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.toggleable(isOn, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = isOn, onCheckedChange = onChange)
+        LavaSwitch(checked = isOn, onCheckedChange = null, colors = palette)
     }
 }
 

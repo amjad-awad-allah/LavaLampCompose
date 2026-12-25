@@ -130,7 +130,7 @@ class SampleAppTest {
     private companion object {
         val DEMOS = listOf(
             "Music Player", "Sign In", "Ready-Made Components", "Screen Transition", "Pull to Refresh",
-            "Performance Test", "Physics Sandbox", "Splash Screen", "Custom PNG Objects",
+            "Liquid Controls", "Performance Test", "Physics Sandbox", "Splash Screen", "Custom PNG Objects",
             "Liquid Image Warp", "Color Blending", "Cinematic Showcase"
         )
     }

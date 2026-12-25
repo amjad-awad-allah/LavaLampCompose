@@ -283,6 +283,29 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaMode$Vector : io/gith
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaNavigationBarColors {
+	public static final field $stable I
+	public synthetic fun <init> (JLjava/util/List;JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlobs ()Ljava/util/List;
+	public final fun getContainer-0d7_KjU ()J
+	public final fun getContent-0d7_KjU ()J
+	public final fun getSelectedContent-0d7_KjU ()J
+	public fun hashCode ()I
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaNavigationBarDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaNavigationBarDefaults;
+	public final fun colors-4WTKRHQ (Ljava/util/List;J)Lio/github/amjad_awad_allah/lavalamp/LavaNavigationBarColors;
+	public static synthetic fun colors-4WTKRHQ$default (Lio/github/amjad_awad_allah/lavalamp/LavaNavigationBarDefaults;Ljava/util/List;JILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaNavigationBarColors;
+	public final fun getContainerColor-0d7_KjU ()J
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaNavigationBarKt {
+	public static final fun LavaNavigationBar (IILkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lio/github/amjad_awad_allah/lavalamp/LavaNavigationBarColors;Landroidx/compose/foundation/layout/PaddingValues;ZLkotlin/jvm/functions/Function5;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaParticles {
 	public static final field $stable I
 	public fun <init> ()V
@@ -379,6 +402,28 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaShaderConfig {
 	public final fun getSpecularPower ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSliderDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaSliderDefaults;
+	public final fun getColors ()Ljava/util/List;
+	public final fun trackColor-vNxB06k (Ljava/util/List;)J
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSliderKt {
+	public static final fun LavaSlider-pX9LQoI (FLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLkotlin/ranges/ClosedFloatingPointRange;ILkotlin/jvm/functions/Function0;Ljava/util/List;JZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;III)V
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSwitchDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaSwitchDefaults;
+	public final fun getColors ()Ljava/util/List;
+	public final fun getUncheckedColor-0d7_KjU ()J
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaSwitchKt {
+	public static final fun LavaSwitch-1YH7lEI (ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;ZLjava/util/List;JZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaTransitionDefaults {

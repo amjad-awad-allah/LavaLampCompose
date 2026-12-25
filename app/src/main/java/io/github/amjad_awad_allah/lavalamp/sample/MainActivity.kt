@@ -51,7 +51,7 @@ import io.github.amjad_awad_allah.lavalamp.LavaViscosity
 import io.github.amjad_awad_allah.lavalamp.rememberLavaLampState
 
 enum class Screen {
-    HOME, MUSIC, LOGIN, COMPONENTS, TRANSITION, PULL_TO_REFRESH, PERFORMANCE, SANDBOX, SPLASH, CUSTOM_OBJECTS, IMAGE_WARP, COLOR_BLEND_DEMO, CINEMATIC
+    HOME, MUSIC, LOGIN, COMPONENTS, TRANSITION, PULL_TO_REFRESH, CONTROLS, PERFORMANCE, SANDBOX, SPLASH, CUSTOM_OBJECTS, IMAGE_WARP, COLOR_BLEND_DEMO, CINEMATIC
 }
 
 class MainActivity : ComponentActivity() {
@@ -83,6 +83,7 @@ fun SampleApp() {
                 Screen.COMPONENTS -> ComponentsScreen(onBack)
                 Screen.TRANSITION -> TransitionScreen(onBack)
                 Screen.PULL_TO_REFRESH -> PullToRefreshScreen(onBack)
+                Screen.CONTROLS -> LiquidControlsScreen(onBack)
                 Screen.PERFORMANCE -> PerformanceScreen(onBack)
                 Screen.SANDBOX -> SandboxScreen(onBack)
                 Screen.SPLASH -> SplashDemoScreen(onBack)
