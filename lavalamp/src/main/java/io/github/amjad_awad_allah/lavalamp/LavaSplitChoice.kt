@@ -379,8 +379,9 @@ private inline fun DrawScope.drawStartSide(liquid: LavaSplitLiquid, path: Path, 
     val outer = -width // Far enough outside for the edge effects not to be seen
     path.rewind()
     path.moveTo(outer, -overlap)
-    for (i in 0..EDGE_SEGMENTS) {
-        val y = i / EDGE_SEGMENTS.toFloat() * (size.height + 2f * overlap) - overlap
+    val segments = (size.height / width * SEGMENTS_PER_WIDTH).toInt().coerceIn(MIN_SEGMENTS, MAX_SEGMENTS)
+    for (i in 0..segments) {
+        val y = i / segments.toFloat() * (size.height + 2f * overlap) - overlap
         path.lineTo(edge(y / width) * width, y)
     }
     path.lineTo(outer, size.height + overlap)
@@ -408,4 +409,6 @@ private fun Color.lit() = Color(
 )
 
 private const val CURRENTS = 3
-private const val EDGE_SEGMENTS = 56
+private const val SEGMENTS_PER_WIDTH = 60
+private const val MIN_SEGMENTS = 40
+private const val MAX_SEGMENTS = 160

@@ -35,6 +35,10 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
     /** Where a drop comes out that no finger pulls. */
     var middleY = 0.5f
 
+    /** A tall border has room for more drops. */
+    private val travellers get() = (middleY * 9f).toInt().coerceIn(4, 10)
+    private val islands get() = (middleY * 28f).toInt().coerceIn(14, 30)
+
     /** From 0 to 1 once a drop was pulled far enough for the liquids to mix. */
     var joined = 0f
         private set
@@ -172,7 +176,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         val reach = abs(pull) / REACH
         if (!isCalm) {
             // Some drops always change sides
-            for (i in 0 until TRAVELLERS) {
+            for (i in 0 until travellers) {
                 val radius = TRAVELLER_RADIUS * smooth((1f - abs(travellerWay(i))) / 0.25f) * calmness()
                 if (radius > 0f) draw(travellerX(i), travellerY(i), radius, travellerSide(i))
             }
@@ -199,8 +203,8 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         val chosen = choice
         if (chosen != null && !isCalm && mixTime > 0f && mixTime < MIX_SECONDS) {
             // The chosen liquid breaks out all over the other one, and what is left of that swims in it for a while
-            for (i in 0 until ISLANDS) {
-                val start = i * 0.045f
+            for (i in 0 until islands) {
+                val start = i * 0.63f / islands
                 val rise = smooth((mixTime - start) / 0.35f)
                 val fall = 1f - smooth((mixTime - start - 0.75f) / 0.85f)
                 val away = 0.08f + 0.40f * ((i * 0.618f) % 1f) // From the middle into the side that loses
@@ -214,7 +218,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
 
     /** From -1 for deep in the side it comes from to 1 for deep in the other. Slowest while it is between them. */
     private fun travellerWay(index: Int): Float {
-        val turn = (time / TRAVEL_SECONDS + index / TRAVELLERS.toFloat()) % 1f
+        val turn = (time / TRAVEL_SECONDS + index / travellers.toFloat()) % 1f
         val s = 2f * turn - 1f
         return 0.4f * s + 0.6f * s * s * s
     }
@@ -223,7 +227,7 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
 
     private fun travellerY(index: Int): Float {
         // Another place on every way
-        val round = floor(time / TRAVEL_SECONDS + index / TRAVELLERS.toFloat())
+        val round = floor(time / TRAVEL_SECONDS + index / travellers.toFloat())
         val place = (index * 0.41f + round * 0.618f + 0.1f) % 1f
         return (0.08f + 0.84f * place) * middleY * 2f + 0.02f * sin(time * 1.3f + index)
     }
@@ -262,10 +266,8 @@ internal class LavaSplitMotion(initialChoice: LavaSplitSide? = null) {
         const val MELT_RADIUS = 0.085f
         private const val ANSWER_RADIUS = 0.075f
         private const val TRAIL = 2
-        private const val TRAVELLERS = 4
         private const val TRAVELLER_RADIUS = 0.062f
         private const val TRAVEL_SECONDS = 5.5f
-        private const val ISLANDS = 14
         private const val MIX_SECONDS = 2.4f
 
         /** How the liquids flow back above and below a drop that is pulled. */
