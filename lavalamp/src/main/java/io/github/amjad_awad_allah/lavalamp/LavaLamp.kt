@@ -30,7 +30,7 @@ import kotlinx.coroutines.isActive
  *
  * @param modifier Standard layout modifier to size and position the component.
  * @param blobCount The total number of dynamic liquid blobs to simulate. Must be greater than 0.
- * @param blobScale Multiplier to globally scale up or down the size of all metaballs. Must be positive.
+ * @param blobScale Multiplier to globally scale up or down the size of all metaballs, which are smaller in small containers. Must be positive.
  * @param speed Physics simulation time delta multiplier to speed up or slow down movement. Cannot be negative.
  * @param flowIntensity Liveliness of the flow: scales how fast the whole simulation evolves, on top of [speed]. Cannot be negative.
  * @param interactive When true, lets users touch, drag, fling, and stretch metaballs.
@@ -151,8 +151,9 @@ fun LavaLamp(
     )
     LavaFrameLoop(simulation, targetFps)
 
-    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null) {
-        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity), shaderConfig) else null
+    val blobFactor = LavaChamber(size.width.toFloat(), size.height.toFloat()).blobFactor
+    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null, blobFactor) {
+        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity).scaledBy(blobFactor), shaderConfig) else null
     }
 
     // The presets are tuned to glow where blobs overlap. Theme colors have to stay recognizable instead, and would

@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.hypot
 
 class LavaSimulationTest {
     private val frame = 1f / 60f
@@ -70,6 +71,45 @@ class LavaSimulationTest {
         assertTrue(fall(2f) { slosh(9f, it) } > 50)
         hold(9f, seconds = 25f)
         assertTrue(fall(1f) { slosh(9f, it) } < -30)
+    }
+
+    @Test
+    fun `blobs meet and part instead of gathering in one lump`() {
+        val simulation = simulation(blobs = 8).apply { stepFor(20f) }
+        var touching = 0
+        var changes = 0
+        var before = emptySet<Pair<Int, Int>>()
+        repeat(120) {
+            simulation.stepFor(0.5f)
+            val blobs = simulation.blobs
+            val now = blobs.indices.flatMap { i -> (i + 1 until blobs.size).map { i to it } }.filter { (i, j) ->
+                hypot(blobs[i].x - blobs[j].x, blobs[i].y - blobs[j].y) < blobs[i].baseRadius + blobs[j].baseRadius
+            }.toSet()
+            touching += now.size
+            changes += (now - before).size + (before - now).size
+            before = now
+        }
+        // Of 28 pairs, a lump has about 16 that touch all the time
+        assertTrue("$touching", touching / 120f < 6f)
+        assertTrue("$changes", changes >= 10)
+    }
+
+    @Test
+    fun `blobs circulate in the bottle`() {
+        val simulation = simulation(LavaSimulationConfig(containerMode = LavaContainerMode.GLASS_BOTTLE), blobs = 6)
+        simulation.stepFor(20f)
+        val heights = List(6) { mutableListOf<Float>() }
+        repeat(180) {
+            simulation.stepFor(0.5f)
+            simulation.blobs.forEachIndexed { i, blob -> heights[i] += blob.y }
+        }
+        heights.forEach { assertTrue(it.max() - it.min() > simulation.chamber.lampHeight * 0.4f) }
+    }
+
+    @Test
+    fun `small containers get smaller blobs`() {
+        val card = simulation().apply { resize(900, 500) }
+        assertTrue(card.blobScale < simulation().blobScale)
     }
 
     @Test

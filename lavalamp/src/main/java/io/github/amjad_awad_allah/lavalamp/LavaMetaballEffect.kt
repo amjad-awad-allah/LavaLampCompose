@@ -21,6 +21,9 @@ internal data class LavaMelt(
     val rampOffset: Float,
     val scale: Float = 1f
 ) {
+    /** The same look for blobs [factor] times as large. */
+    fun scaledBy(factor: Float) = copy(blurRadius = blurRadius * factor, scale = scale * factor)
+
     companion object {
         /** Typical blob radius of a [LavaLamp] in pixels, which the values below are tuned for. */
         private const val REFERENCE_RADIUS = 82.5f
@@ -29,7 +32,7 @@ internal data class LavaMelt(
         fun forBlobRadius(radius: Float): LavaMelt {
             val scale = radius / REFERENCE_RADIUS
             val standard = of(LavaViscosity.STANDARD)
-            return standard.copy(blurRadius = standard.blurRadius * scale, scale = scale)
+            return standard.scaledBy(scale)
         }
 
         fun of(viscosity: LavaViscosity): LavaMelt = when (viscosity) {

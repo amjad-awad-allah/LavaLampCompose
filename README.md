@@ -543,6 +543,8 @@ The repository includes a companion showcase application in the `app` module dem
 - **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
 - **Button**: New `LavaButton`, filled with liquid that reacts to the finger, with legible colors from any palette.
 - **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
+- **Livelier flow**: Blobs now wander on paths of their own, meet, melt together, and part again, instead of gathering in one dense lump. In the glass bottle they circulate instead of collecting at the top.
+- **Smaller blobs**: About 10% smaller on a full screen and up to 40% in small containers. Raise `blobScale` to get closer to the previous size.
 - **Downward flow**: Liquid now also flows down when the device is raised, and follows a finger held below it. Before, `gravityMode = UP` always won.
 - **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
 - **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.

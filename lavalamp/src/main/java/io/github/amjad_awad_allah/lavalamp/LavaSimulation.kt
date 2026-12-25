@@ -22,6 +22,9 @@ import kotlin.random.Random
  */
 private const val MAX_VERTICAL_TILT_FORCE = 330f
 
+/** Strength of the attraction between neighboring blobs. */
+private const val COHESION = 0.12f
+
 /** Three times the +/-40 convection force applied to micro-particles. */
 private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 120f
 
@@ -97,7 +100,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
             blobs.add(
                 LavaBlob(
                     color = colors[index % colors.size],
-                    baseRadius = Random.nextFloat() * 25f + 70f,
+                    baseRadius = Random.nextFloat() * 32f + 58f,
                     imageIndex = index
                 )
             )
@@ -200,9 +203,13 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         return currentTouch
     }
 
+    /** Scale of all blobs, including what the size of the container asks for. */
+    val blobScale: Float
+        get() = if (config.fluidImage == null) config.blobScale * chamber.blobFactor else config.blobScale
+
     /** Radius including the slow breathing. */
     private fun breathingRadius(blob: LavaBlob): Float =
-        blob.baseRadius * config.blobScale * (1f + scaleOscillation * sin(time * blob.scaleSpeed + blob.scalePhase))
+        blob.baseRadius * blobScale * (1f + scaleOscillation * sin(time * blob.scaleSpeed + blob.scalePhase))
 
     /** Maps every blob to its slice of the fluid image, or back to a regular blob once the image is gone. */
     private fun assignImageSlices() {
@@ -470,7 +477,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                     blobJ.vy += fy * stepImpulseWeight
                 } else {
                     // Surface Tension / Cohesion Attraction
-                    val pullForce = LavaPhysicsMath.calculateSphCohesionPullForce(
+                    // Weaker than the wandering of the blobs. They would gather in one lump for good otherwise.
+                    val pullForce = COHESION * LavaPhysicsMath.calculateSphCohesionPullForce(
                         dist = dist,
                         minDist = minDist,
                         interactionRadius = interactionRadius
@@ -508,9 +516,14 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
 
             // Initialize inside the bottle coordinates
             if (blob.x == -1f) {
-                // Fully random position across entire glass width and height
-                blob.x = chamber.centerX + (Random.nextFloat() - 0.5f) * (chamber.lampWidth * 0.7f)
-                blob.y = chamber.glassTop + Random.nextFloat() * chamber.lampHeight
+                if (config.containerMode == LavaContainerMode.GLASS_BOTTLE) {
+                    // Fully random position across entire glass width and height
+                    blob.x = chamber.centerX + (Random.nextFloat() - 0.5f) * (chamber.lampWidth * 0.7f)
+                    blob.y = chamber.glassTop + Random.nextFloat() * chamber.lampHeight
+                } else {
+                    blob.x = Random.nextFloat() * chamber.width
+                    blob.y = Random.nextFloat() * chamber.height
+                }
             }
 
             // A. Vertical Buoyancy / Gravity force
@@ -519,9 +532,18 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 LavaGravity.DOWN -> 110f
                 LavaGravity.ZERO_GRAVITY -> 0f
             }
+            verticalBuoyancy *= blob.lift
+            if (config.containerMode == LavaContainerMode.GLASS_BOTTLE) {
+                circulate(blob)
+                verticalBuoyancy *= blob.warmth
+            }
 
-            // Gentle horizontal sin wave drift
-            var horizontalDrift = if (config.reducedMotion) 0f else sin(time * 0.5f + blob.phaseX) * 20f
+            // Every blob wanders on a path of its own. Sines whose periods do not match never repeat visibly.
+            var horizontalDrift = 0f
+            if (!config.reducedMotion) {
+                horizontalDrift = wander(blob.phaseX, blob.scaleSpeed) * 95f
+                verticalBuoyancy += wander(blob.scalePhase + 2f, blob.scaleSpeed) * 60f
+            }
 
             // Steady forces would shift a restoring image off its rest position and open seams between slices.
             // They still play if restoration strength is set to 0.
@@ -610,6 +632,23 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
             deflectFromObstacles(blob, currentRadius)
             if (!isRestoringImage) keepInsideContainer(blob, currentRadius)
         }
+    }
+
+    /** Smooth random force from -1 to 1 that differs from blob to blob. */
+    private fun wander(phase: Float, pace: Float): Float =
+        0.6f * sin(time * (0.35f + pace) + phase) + 0.4f * sin(time * (0.9f + pace * 1.7f) + phase * 2.3f)
+
+    /** Like wax in a real lamp: cools down at the end of the bottle that gravityMode sends it to, sinks, and warms up again. */
+    private fun circulate(blob: LavaBlob) {
+        val height = ((blob.y - chamber.glassTop) / chamber.lampHeight).coerceIn(0f, 1f)
+        val progress = if (config.gravityMode == LavaGravity.DOWN) height else 1f - height
+        val change = when {
+            progress > 0.85f -> -0.5f
+            progress < 0.15f -> 0.5f
+            // Never hover halfway
+            else -> if (blob.warmth >= 0f) 0.15f else -0.15f
+        }
+        blob.warmth = (blob.warmth + change * blob.lift * delta).coerceIn(-1f, 1f)
     }
 
     /** Slides a blob around the rectangular UI obstacles. */

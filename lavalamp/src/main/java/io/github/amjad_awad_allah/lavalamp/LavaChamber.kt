@@ -12,6 +12,9 @@ internal class LavaChamber(val width: Float, val height: Float) {
     val glassTop = centerY - lampHeight / 2f
     val glassBottom = centerY + lampHeight / 2f
 
+    /** Size of the blobs relative to those on a full screen. Smaller containers get smaller blobs, to leave room to flow. */
+    val blobFactor = (minOf(width, height) / 1000f).coerceIn(0.7f, 1f)
+
     /** Size at which a fluid image is shown: stretched into the bottle, or fitted into the whole container. */
     fun imageSize(image: ImageBitmap, containerMode: LavaContainerMode): Size {
         if (containerMode == LavaContainerMode.GLASS_BOTTLE) return Size(lampWidth * 0.8f, lampHeight * 0.7f)

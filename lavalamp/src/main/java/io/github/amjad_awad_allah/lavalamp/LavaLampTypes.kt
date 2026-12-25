@@ -83,6 +83,12 @@ class LavaBlob(
     /** Radius to return to once the blob stops representing an image slice, or -1 if it does not. */
     internal var radiusBeforeImage: Float = -1f
 
+    /** Share of the full buoyancy that drives this blob, so that they do not all move as one. */
+    internal val lift: Float = Random.nextFloat() * 0.8f + 0.5f
+
+    /** From 1 (follows gravityMode) to -1 (on the way back). Only used in the glass bottle, and changes at its ends. */
+    internal var warmth: Float = Random.nextFloat() * 2f - 1f
+
     /** Start and end of a running color fade. See [LavaSimulation.recolorBlobs]. */
     internal var fadeFrom: Color = color
     internal var fadeTo: Color? = null
@@ -148,9 +154,9 @@ enum class LavaContainerMode {
  * Defines the direction of physics gravity inside the chamber.
  */
 enum class LavaGravity {
-    /** Buoyancy drives blobs up (Classic lava lamp behavior). */
+    /** Buoyancy drives blobs up (Classic lava lamp behavior). In the glass bottle they cool down at the top and sink again. */
     UP,
-    /** Gravity pulls blobs down (Like raindrops or heavy falling wax). */
+    /** Gravity pulls blobs down (Like raindrops or heavy falling wax). In the glass bottle they float up again from the bottom. */
     DOWN,
     /** Zero gravity, blobs just drift and bounce slowly in space. */
     ZERO_GRAVITY

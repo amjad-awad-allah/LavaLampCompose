@@ -46,7 +46,7 @@ internal object LavaRenderer {
                 return@forEachIndexed
             }
 
-            val radius = visibleRadius(blob, simulation.blobs, config, time, pulseSpeed, band)
+            val radius = visibleRadius(blob, simulation, config, time, pulseSpeed, band)
             if (!images.isNullOrEmpty()) {
                 drawImage(
                     image = images[blob.imageIndex % images.size],
@@ -85,7 +85,7 @@ internal object LavaRenderer {
     /** Radius with breathing, pulse, sound, stretching, and the recoil after a pinch-off applied. */
     private fun visibleRadius(
         blob: LavaBlob,
-        blobs: List<LavaBlob>,
+        simulation: LavaSimulation,
         config: LavaSimulationConfig,
         time: Float,
         pulseSpeed: Float,
@@ -93,10 +93,11 @@ internal object LavaRenderer {
     ): Float {
         val pulse = if (pulseSpeed > 0f && !config.reducedMotion) 1f + 0.15f * sin(time * pulseSpeed) else 1f
         val breathing = if (config.reducedMotion) 0f else 0.12f
-        var radius = blob.baseRadius * config.blobScale * pulse * (1f + band * 1.5f) *
+        var radius = blob.baseRadius * simulation.blobScale * pulse * (1f + band * 1.5f) *
             (1f + breathing * sin(time * blob.scaleSpeed + blob.scalePhase))
 
         if (blob.connectedBlobId != -1) {
+            val blobs = simulation.blobs
             for (i in 0 until blobs.size) {
                 val sibling = blobs[i]
                 if (sibling.id == blob.connectedBlobId) {
