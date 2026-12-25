@@ -1,243 +1,23 @@
 package io.github.amjad_awad_allah.lavalamp
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
-import android.graphics.Shader
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
-import android.os.Build
-import android.view.Surface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.amjad_awad_allah.lavalamp.LavaRenderer.drawBlobs
+import io.github.amjad_awad_allah.lavalamp.LavaRenderer.drawParticles
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.random.Random
-
-/**
- * Design Presets for the Lava Lamp Component.
- */
-enum class LavaLampStyle(val colors: List<Color>, val backgroundColor: Color, val chamberBackdrop: Color) {
-    CYBERPUNK(
-        colors = listOf(Color(0xFF8A2BE2), Color(0xFF0000FF), Color(0xFFFF1493), Color(0xFF00FFFF)),
-        backgroundColor = Color(0xFF06060E),
-        chamberBackdrop = Color(0xFF140826) // Deep violet inner glass glow
-    ),
-    VOLCANIC(
-        colors = listOf(Color(0xFFFF3300), Color(0xFFFF6600), Color(0xFFFF9900), Color(0xFFCC0000)),
-        backgroundColor = Color(0xFF0D0303),
-        chamberBackdrop = Color(0xFF260808) // Deep crimson inner glass glow
-    ),
-    LIQUID_MERCURY(
-        colors = listOf(Color(0xFFE6E6FA), Color(0xFFD8BFD8), Color(0xFFB0C4DE), Color(0xFF778899)),
-        backgroundColor = Color(0xFF080A0E),
-        chamberBackdrop = Color(0xFF131722) // Cool metallic blue-grey glow
-    ),
-    AURORA_FOREST(
-        colors = listOf(Color(0xFF00FFCC), Color(0xFF00FF66), Color(0xFF3399FF), Color(0xFF1A237E)),
-        backgroundColor = Color(0xFF02070D),
-        chamberBackdrop = Color(0xFF051D1F) // Deep teal inner glass glow
-    ),
-    CLASSIC_70S(
-        colors = listOf(Color(0xFFFFEE58), Color(0xFFFF9800), Color(0xFFFF5722), Color(0xFFE64A19)),
-        backgroundColor = Color(0xFF1A0A00),
-        chamberBackdrop = Color(0xFF331400) // Warm orange/red glow
-    ),
-    DEEP_OCEAN(
-        colors = listOf(Color(0xFF00BFFF), Color(0xFF1E90FF), Color(0xFF4169E1), Color(0xFF00008B)),
-        backgroundColor = Color(0xFF000511),
-        chamberBackdrop = Color(0xFF001133) // Deep blue bioluminescence
-    ),
-    COTTON_CANDY(
-        colors = listOf(Color(0xFFFFB6C1), Color(0xFFFF69B4), Color(0xFF87CEFA), Color(0xFFE0FFFF)),
-        backgroundColor = Color(0xFF1F1A24),
-        chamberBackdrop = Color(0xFF2D2338) // Soft pastel violet glow
-    )
-}
-
-/**
- * Physics-Based Blob representing a real lava lamp bubble inside the glass chamber.
- */
-class LavaBlob(
-    var color: Color, // Mutable color to update styles instantly in place
-    var baseRadius: Float,
-    var x: Float = -1f,
-    var y: Float = -1f,
-    var vx: Float = 0f,
-    var vy: Float = 0f,
-    val phaseX: Float = Random.nextFloat() * 2f * Math.PI.toFloat(),
-    val scalePhase: Float = Random.nextFloat() * 2f * Math.PI.toFloat(),
-    val scaleSpeed: Float = Random.nextFloat() * 0.3f + 0.1f,
-    var imageIndex: Int = 0, // Identifies which PNG asset texture from the custom image list this blob represents
-    val id: Int = Random.nextInt(),
-    var connectedBlobId: Int = -1, // ID of elastically bound blob, -1 if none
-    var isAttachedToFinger: Boolean = false, // If dragged directly by the finger
-    var snapRecoilTime: Float = -1f, // Time counter for post-split surface tension springy recoil
-    
-    // Grid/Slice attributes for Fluid Image support
-    var originalX: Float = -1f,
-    var originalY: Float = -1f,
-    var srcX: Float = 0f,
-    var srcY: Float = 0f,
-    var srcW: Float = 0f,
-    var srcH: Float = 0f,
-
-    // Caching fields for performance
-    var cachedBrush: Brush? = null,
-    var cachedBrushColor: Color? = null
-) {
-    /** True for the droplet end of a parent/daughter connection. See [LavaTether]. */
-    internal var isDaughter: Boolean = false
-
-    /** Radius to return to once the blob stops representing an image slice, or -1 if it does not. */
-    internal var radiusBeforeImage: Float = -1f
-}
-
-/**
- * Represents an ambient micro-particle (dust) drifting inside the lava lamp fluid.
- */
-class LavaParticle(
-    var x: Float,
-    var y: Float,
-    var vx: Float = 0f,
-    var vy: Float = 0f,
-    val radius: Float = Random.nextFloat() * 1.5f + 1f,
-    val alpha: Float = Random.nextFloat() * 0.4f + 0.15f,
-    val speedPhase: Float = Random.nextFloat() * 2f * Math.PI.toFloat()
-)
-
-
-
-
-/**
- * Defines the rendering mode for the lava lamp blobs (programmatic vector gradients vs custom PNG assets).
- */
-sealed interface LavaMode {
-    /** Renders procedural vector gradient blobs using a design preset or custom colors. Null or empty [customColors] fall back to the [style] colors. */
-    data class Vector(val style: LavaLampStyle = LavaLampStyle.CYBERPUNK, val customColors: List<Color>? = null) : LavaMode
-    /** Renders custom [ImageBitmap] textures melted into floating liquid blobs. Fine image detail is lost on API 31+. */
-    data class Png(val images: List<ImageBitmap>) : LavaMode
-}
-
-/**
- * Defines the background rendering styles (classic gradient, transparent, or custom overlays).
- */
-sealed interface LavaBackground {
-    /** Renders the ambient gradient backdrop matching the current [LavaLampStyle]. */
-    object StyleBackdrop : LavaBackground
-    /** Renders a transparent background, suitable for overlaying the lava lamp on custom layouts. */
-    object Transparent : LavaBackground
-    /** Renders user-provided background images for the chamber interior and/or whole container. */
-    data class Custom(
-        val chamberImage: ImageBitmap? = null,
-        val wholeImage: ImageBitmap? = null
-    ) : LavaBackground
-}
-
-/**
- * Defines whether the fluid is displayed inside a classic glass bottle (GLASS_BOTTLE)
- * or floats freely across the full screen as a background layer (AMBIENT_BACKGROUND).
- *
- * Usage:
- *   containerMode = LavaContainerMode.GLASS_BOTTLE      // Classic lava lamp (default)
- *   containerMode = LavaContainerMode.AMBIENT_BACKGROUND // Free-flowing background fluid
- */
-enum class LavaContainerMode {
-    /** Classic lava lamp with glass chamber, chrome caps, and base. (Default) */
-    GLASS_BOTTLE,
-    /** Blobs float freely across the full screen with no container. Use as UI background. */
-    AMBIENT_BACKGROUND
-}
-
-/**
- * Defines the direction of physics gravity inside the chamber.
- */
-enum class LavaGravity {
-    /** Buoyancy drives blobs up (Classic lava lamp behavior). */
-    UP,
-    /** Gravity pulls blobs down (Like raindrops or heavy falling wax). */
-    DOWN,
-    /** Zero gravity, blobs just drift and bounce slowly in space. */
-    ZERO_GRAVITY
-}
-
-/**
- * Defines the visual rendering style of the glass bottle (if containerMode is GLASS_BOTTLE).
- */
-enum class LavaGlassStyle {
-    /** Highly reflective, skeuomorphic glass and metallic caps (Default). */
-    REALISTIC_3D,
-    /** Flat, minimal silhouette vector style without gloss or shadows. */
-    FLAT_2D
-}
-
-/**
- * Defines the visual viscosity of the fluid: from how far away blobs appear to merge (API 31+).
- */
-enum class LavaViscosity {
-    /** Thin, fast-separating droplets. */
-    WATER,
-    /** Default lava lamp wax behavior. */
-    STANDARD,
-    /** Thick, sticky blobs that merge from far away and stretch heavily. */
-    THICK_HONEY
-}
-
-/**
- * Tuning parameters for the high-fidelity viscous fluid physics engine.
- */
-data class LavaPhysicsConfig(
-    val damping: Float = 0.95f,
-    val softRepulsion: Float = 120f,
-    val smoothingWeight: Float = 0.05f,
-    val touchInfluence: Float = 1.0f,
-    val shakeInfluence: Float = 1.0f
-)
-
-/**
- * Tuning parameters for the 3D AGSL Refraction shader.
- */
-data class LavaShaderConfig(
-    val enabled: Boolean = true,
-    val refractionStrength: Float = 12f,
-    val specularIntensity: Float = 0.75f,
-    val specularPower: Float = 25f,
-    val lightDirectionX: Float = 0.5f,
-    val lightDirectionY: Float = -0.5f
-)
-
-/** Half of the +/-110 buoyancy force applied to blobs. */
-private const val MAX_VERTICAL_TILT_FORCE = 55f
-
-/** Half of the +/-40 convection force applied to micro-particles. */
-private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 20f
 
 /**
  * A highly customizable, high-fidelity physics-based Lava Lamp component for Jetpack Compose.
@@ -319,1355 +99,159 @@ fun LavaLamp(
     require(audioInfluence >= 0f) { "LavaLamp: audioInfluence cannot be negative (provided: $audioInfluence)" }
     require(particleCount >= 0) { "LavaLamp: particleCount cannot be negative (provided: $particleCount)" }
 
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val view = LocalView.current
-
-    val currentObstacles by rememberUpdatedState(obstacles)
-
-    val runtimeShader = remember(shaderConfig.enabled) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderConfig.enabled) {
-            android.graphics.RuntimeShader(AGSL_SHADER)
-        } else {
-            null
-        }
-    }
-
-    var time by remember { mutableFloatStateOf(0f) }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val touchHolder = remember { LavaTouchHolder() }
-    val sensorHolder = remember { LavaSensorHolder() }
-
-    // Stable references for hot collections so the physics loop is not restarted on every recomposition.
-    val currentAudioBands by rememberUpdatedState(audioFrequencyBands)
-
-    // rememberUpdatedState for all parameters read inside the physics coroutine.
-    val currentGravityMode        by rememberUpdatedState(gravityMode)
-    val currentPhysicsConfig      by rememberUpdatedState(physicsConfig)
-    val currentInteractive        by rememberUpdatedState(interactive)
-    val currentContainerMode      by rememberUpdatedState(containerMode)
-    val currentFluidImage         by rememberUpdatedState(fluidImage)
-    val currentImageRestoration   by rememberUpdatedState(imageRestorationStrength)
-    val currentEnableTiltDeform   by rememberUpdatedState(enableTiltDeformation)
-    val currentBlobScale          by rememberUpdatedState(blobScale)
-    val currentSpeed              by rememberUpdatedState(speed)
-    val currentFlowIntensity      by rememberUpdatedState(flowIntensity)
-    val currentAudioInfluence     by rememberUpdatedState(audioInfluence)
-    val currentEnableParticles    by rememberUpdatedState(enableParticles)
-    val currentSize               by rememberUpdatedState(size)
-    val currentTargetFps          by rememberUpdatedState(targetFps)
-    val currentReducedMotion      by rememberUpdatedState(reducedMotion)
-    val currentColorMixing        by rememberUpdatedState(enableColorMixing)
-    val currentColorMixingRate    by rememberUpdatedState(colorMixingRate)
- 
-    // Resolve rendering mode options
+    // Metallic cap, base, and backdrop colors of the PNG mode come from the default style
     val style = when (mode) {
         is LavaMode.Vector -> mode.style
-        is LavaMode.Png -> LavaLampStyle.CYBERPUNK // Fallback style reference for metallic cap/base colors
+        is LavaMode.Png -> LavaLampStyle.CYBERPUNK
     }
- 
     val activeColors = when (mode) {
         is LavaMode.Vector -> mode.customColors?.takeIf { it.isNotEmpty() } ?: mode.style.colors
-        is LavaMode.Png -> LavaLampStyle.CYBERPUNK.colors
+        is LavaMode.Png -> style.colors
     }
- 
-    val blobImages = when (mode) {
-        is LavaMode.Vector -> null
-        is LavaMode.Png -> mode.images
-    }
- 
-    // Resolve background images
-    val chamberBackgroundImage = when (background) {
-        is LavaBackground.Custom -> background.chamberImage
-        else -> null
-    }
- 
-    val wholeBackgroundImage = when (background) {
-        is LavaBackground.Custom -> background.wholeImage
-        else -> null
-    }
- 
-    // Transparent vs Solid styles background support
-    val resolvedBgColor = if (background == LavaBackground.Transparent) Color.Transparent else style.backgroundColor
+    val blobImages = (mode as? LavaMode.Png)?.images
+    val customBackground = background as? LavaBackground.Custom
+    val backgroundColor = if (background == LavaBackground.Transparent) Color.Transparent else style.backgroundColor
 
-    // 1. Gyroscope/Sensor gravity and shake listener.
-    // Lifecycle-safe: registered only when sensorReactive is true and needed by current mode;
-    // the listener writes to a plain holder (no Compose state) to avoid recompositions on every sensor tick (~50Hz).
-    val shouldRegisterSensor = sensorReactive && (fluidImage == null || enableTiltDeformation)
-    LaunchedEffect(shouldRegisterSensor, lifecycleOwner, view) {
-        if (!shouldRegisterSensor) {
-            sensorHolder.tiltX = 0f
-            sensorHolder.tiltY = 0f
-            sensorHolder.shakeTriggered = false
-            return@LaunchedEffect
-        }
-        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return@LaunchedEffect
-        val tiltFilter = LavaTiltFilter()
-        val listener = object : SensorEventListener {
-            var lastX = 0f
-            var lastY = 0f
-            var lastZ = 0f
-            var lastUpdate = System.currentTimeMillis()
-
-            override fun onSensorChanged(event: SensorEvent?) {
-                if (event != null) {
-                    val currentTime = System.currentTimeMillis()
-                    val diffTime = currentTime - lastUpdate
-                    if (diffTime > 90) { // Throttle calculations to avoid overhead
-                        lastUpdate = currentTime
-                        val x = event.values[0]
-                        val y = event.values[1]
-                        val z = event.values[2]
-
-                        if (lastX != 0f) {
-                            val deltaX = x - lastX
-                            val deltaY = y - lastY
-                            val deltaZ = z - lastZ
-                            // Calculate total acceleration delta (jerk)
-                            val acceleration = kotlin.math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ)
-
-                            // Threshold of 13.5f represents a clear, active shake of the handset
-                            if (acceleration > 13.5f) {
-                                sensorHolder.shakeTriggered = true
-                            }
-                        }
-                        lastX = x
-                        lastY = y
-                        lastZ = z
-                    }
-
-                    tiltFilter.update(
-                        x = event.values[0],
-                        y = event.values[1],
-                        displayRotation = view.display?.rotation ?: Surface.ROTATION_0,
-                        timestampNanos = event.timestamp
-                    )
-                    sensorHolder.tiltX = tiltFilter.tiltX
-                    sensorHolder.tiltY = tiltFilter.tiltY
-                }
-            }
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-        // SENSOR_DELAY_UI (~60ms) is sufficient for tilt; saves significant battery vs SENSOR_DELAY_GAME.
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            try {
-                tiltFilter.reset()
-                sensorManager.registerListener(listener, accelerometer, SensorManager.SENSOR_DELAY_UI)
-                kotlinx.coroutines.awaitCancellation()
-            } finally {
-                sensorManager.unregisterListener(listener)
-                sensorHolder.tiltX = 0f
-                sensorHolder.tiltY = 0f
-                sensorHolder.shakeTriggered = false
-            }
-        }
+    val config = LavaSimulationConfig(
+        blobScale = blobScale,
+        speed = speed,
+        flowIntensity = flowIntensity,
+        interactive = interactive,
+        gravityMode = gravityMode,
+        containerMode = containerMode,
+        physics = physicsConfig,
+        obstacles = obstacles,
+        fluidImage = fluidImage,
+        imageRestorationStrength = imageRestorationStrength,
+        tiltDeformation = enableTiltDeformation,
+        audioInfluence = audioInfluence,
+        audioBands = audioFrequencyBands,
+        particlesEnabled = enableParticles,
+        colorMixing = enableColorMixing,
+        colorMixingRate = colorMixingRate,
+        reducedMotion = reducedMotion
+    )
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val simulation = remember { LavaSimulation(config) }
+    SideEffect {
+        simulation.config = config
+        simulation.resize(size.width, size.height)
     }
 
-    // 2. Initialize dynamic physical blobs list inside a SnapshotStateList to allow runtime addition/removal (splitting)
-    val blobs = remember { mutableStateListOf<LavaBlob>() }
-
-    // Re-populate list whenever blobCount changes from the sandbox control card
-    LaunchedEffect(blobCount) {
-        blobs.clear()
-        repeat(blobCount) { index ->
-            blobs.add(
-                LavaBlob(
-                    color = activeColors[index % activeColors.size],
-                    baseRadius = Random.nextFloat() * 25f + 70f,
-                    imageIndex = index
-                )
-            )
-        }
-    }
-
-    // Update colors of the existing blobs in-place when style/colors change.
-    // LaunchedEffect (not SideEffect) so this runs only on actual change, not every recomposition.
-    LaunchedEffect(activeColors) {
-        blobs.forEachIndexed { index, blob ->
-            blob.color = activeColors[index % activeColors.size]
-        }
-    }
-
-    // Initialize micro-particles list
-    val particles = remember { mutableStateListOf<LavaParticle>() }
-
-    // Initialize/Re-populate micro-particles when particleCount or enableParticles or size changes
+    LaunchedEffect(blobCount) { simulation.populateBlobs(blobCount, activeColors) }
+    // Recolors in place, so that a new style does not restart the flow
+    LaunchedEffect(activeColors) { simulation.recolorBlobs(activeColors) }
     LaunchedEffect(enableParticles, particleCount, size) {
-        if (enableParticles && size.width > 0 && size.height > 0) {
-            particles.clear()
-            val width = size.width.toFloat()
-            val height = size.height.toFloat()
-            val lampWidth = width * 0.55f
-            val lampHeight = height * 0.75f
-            val centerX = width / 2f
-            val centerY = height * 0.45f
-            val glassTop = centerY - lampHeight / 2f
-            val glassBottom = centerY + lampHeight / 2f
-            
-            repeat(particleCount) {
-                particles.add(
-                    LavaParticle(
-                        x = centerX + (Random.nextFloat() - 0.5f) * lampWidth * 0.7f,
-                        y = glassTop + Random.nextFloat() * lampHeight
-                    )
-                )
-            }
-        } else {
-            particles.clear()
-        }
+        simulation.populateParticles(if (enableParticles) particleCount else 0, size.width, size.height)
     }
 
-    // 3. Physics engine loop.
-    // Uses withFrameNanos wrapped in repeatOnLifecycle(STARTED) so the simulation pauses
-    // completely when the app is backgrounded. Dynamic values are read via rememberUpdatedState.
-    LaunchedEffect(lifecycleOwner, blobs) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val frameLimiter = LavaFrameLimiter()
-            var imageGrid = LavaImageGrid(0)
-            var prevTouchPos: Offset? = null
-            var dropletReleasedInGesture = false // At most one droplet is pinched off per touch gesture
-            while (isActive) {
-                val elapsedSeconds = frameLimiter.onFrame(withFrameNanos { it }, currentTargetFps)
-                if (elapsedSeconds == LavaFrameLimiter.SKIP) {
-                    // Sleep through long gaps, waking early enough not to miss the frame that is due.
-                    val sleepMillis = frameLimiter.remainingNanos / 1_000_000L - 8L
-                    if (sleepMillis > 0L) kotlinx.coroutines.delay(sleepMillis)
-                    continue
-                }
-                val realDelta = elapsedSeconds.coerceAtMost(0.066f)
-                
-                val speedVal = currentSpeed
-                val flowIntensityVal = currentFlowIntensity
-                val audioInfluenceVal = currentAudioInfluence
-                val reducedMotionVal = currentReducedMotion
-                
-                val baseSpeed = if (reducedMotionVal) speedVal * 0.25f else speedVal
-                val audioLevel = LavaPhysicsMath.peakBand(currentAudioBands)
-                val delta = realDelta * baseSpeed * (0.4f + flowIntensityVal * 1.6f) * (1f + audioInfluenceVal * audioLevel * 1.5f)
+    LavaSensorEffect(
+        enabled = sensorReactive && (fluidImage == null || enableTiltDeformation),
+        sensors = simulation.sensors
+    )
+    LavaFrameLoop(simulation, targetFps)
 
-                // Forces and damping are tuned per 1/60 s step; rescale them to the actual step length
-                val stepScale = realDelta * 60f
-                val physics = currentPhysicsConfig
-                val stepDamping = LavaPhysicsMath.scaleDamping(physics.damping, stepScale)
-                val stepForceWeight = LavaPhysicsMath.scaleForceWeight(physics.smoothingWeight, physics.damping, stepScale)
-                val stepImpulseWeight = physics.smoothingWeight * stepScale
-                time += delta
-
-                // Calculate Touch Velocity for Drag/Swipe Influence
-                val touchXVal = touchHolder.touchX
-                val touchYVal = touchHolder.touchY
-                val isTouchPressed = touchHolder.isPressed
-                val currentTouch = if (isTouchPressed && touchXVal != -1f && touchYVal != -1f) {
-                    Offset(touchXVal, touchYVal)
-                } else {
-                    null
-                }
-                val touchVelocity = if (currentTouch != null && prevTouchPos != null && realDelta > 0) {
-                    (currentTouch - prevTouchPos) / realDelta
-                } else {
-                    Offset.Zero
-                }
-                prevTouchPos = currentTouch
-                if (currentTouch == null) dropletReleasedInGesture = false
-
-                val width = currentSize.width.toFloat()
-                val height = currentSize.height.toFloat()
-                if (width <= 0f || height <= 0f) continue // Loop continuously waiting for positive screen size
-
-                // Define Glass Chamber Dimensions
-                val lampWidth = width * 0.55f
-                val lampHeight = height * 0.75f
-                val centerX = width / 2f
-                val centerY = height * 0.45f
-                val glassTop = centerY - lampHeight / 2f
-                val glassBottom = centerY + lampHeight / 2f
-
-                // Initialize/update grid positions for fluidImage mode
-                val img = currentFluidImage
-                if (img != null) {
-                    if (imageGrid.count != blobs.size) imageGrid = LavaImageGrid(blobs.size)
-                    val grid = imageGrid
-                    
-                    val imageRatio = img.width.toFloat() / img.height.toFloat()
-                    val containerRatio = width / height
-                    val imgTargetWidth = if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) lampWidth * 0.8f else {
-                        if (imageRatio > containerRatio) width else height * imageRatio
-                    }
-                    val imgTargetHeight = if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) lampHeight * 0.7f else {
-                        if (imageRatio > containerRatio) width / imageRatio else height
-                    }
-                    
-                    val imgTargetLeft = centerX - imgTargetWidth / 2f
-                    val imgTargetTop = if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) glassTop + lampHeight * 0.15f else centerY - imgTargetHeight / 2f
-                    
-                    val cellH = imgTargetHeight / grid.rows
-                    val srcCellH = img.height.toFloat() / grid.rows
-                    
-                    for (i in 0 until blobs.size) {
-                        val b = blobs[i]
-                        val row = grid.rowOf(i)
-                        val col = grid.columnOf(i)
-                        val cols = grid.columnsIn(row)
-                        val cellW = imgTargetWidth / cols
-                        val srcCellW = img.width.toFloat() / cols
-                        
-                        b.originalX = imgTargetLeft + (col + 0.5f) * cellW
-                        b.originalY = imgTargetTop + (row + 0.5f) * cellH
-                        
-                        b.srcX = col * srcCellW
-                        b.srcY = row * srcCellH
-                        b.srcW = srcCellW
-                        b.srcH = srcCellH
-                        
-                        if (b.radiusBeforeImage == -1f) b.radiusBeforeImage = b.baseRadius
-                        b.baseRadius = (cellW + cellH) / 2f * 0.95f
-                        
-                        if (b.x == -1f) {
-                            b.x = b.originalX
-                            b.y = b.originalY
-                        }
-                    }
-                } else {
-                    // The image was removed: turn its slices back into regular blobs
-                    for (i in 0 until blobs.size) {
-                        val b = blobs[i]
-                        if (b.radiusBeforeImage != -1f) {
-                            b.baseRadius = b.radiusBeforeImage
-                            b.radiusBeforeImage = -1f
-                            b.originalX = -1f
-                            b.originalY = -1f
-                        }
-                    }
-                }
-
-                // While an image is being restored, its slices are only moved by input forces and their spring.
-                // Blob-to-blob forces, buoyancy, and container bounds would keep it from ever settling.
-                val isRestoringImage = img != null && currentImageRestoration > 0f
-
-                // C. Viscous Shake sloshing & bubble splitting (oil and water emulsification)
-                if (sensorHolder.shakeTriggered && !reducedMotionVal) {
-                    sensorHolder.shakeTriggered = false // Reset trigger instantly
-                    
-                    if (currentFluidImage == null) {
-                        val newBlobs = mutableListOf<LavaBlob>()
-                        val blobsToRemove = mutableListOf<LavaBlob>()
-                        
-                        // Iterate through current blobs index-by-index to populate split lists
-                        val blobsCount = blobs.size
-                        for (i in 0 until blobsCount) {
-                            val blob = blobs[i]
-                            if (blob.x != -1f) {
-                                if (blob.baseRadius > LavaTether.MIN_SPLITTABLE_RADIUS) { // Only split larger blobs to prevent infinite division
-                                    blobsToRemove.add(blob)
-                                    
-                                    // Split into two smaller blobs with proportional liquid area/volume
-                                    val newRadius = blob.baseRadius * 0.68f
-                                    
-                                    // Explode left and right with high opposite speeds
-                                    newBlobs.add(
-                                        LavaBlob(
-                                            color = blob.color,
-                                            baseRadius = newRadius,
-                                            x = blob.x,
-                                            y = blob.y,
-                                            vx = (-180f - Random.nextFloat() * 120f) * currentPhysicsConfig.shakeInfluence,
-                                            vy = blob.vy + ((Random.nextFloat() - 0.5f) * 120f) * currentPhysicsConfig.shakeInfluence,
-                                            imageIndex = blob.imageIndex
-                                        )
-                                    )
-                                    newBlobs.add(
-                                        LavaBlob(
-                                            color = blob.color,
-                                            baseRadius = newRadius,
-                                            x = blob.x,
-                                            y = blob.y,
-                                            vx = (180f + Random.nextFloat() * 120f) * currentPhysicsConfig.shakeInfluence,
-                                            vy = blob.vy + ((Random.nextFloat() - 0.5f) * 120f) * currentPhysicsConfig.shakeInfluence,
-                                            imageIndex = blob.imageIndex
-                                        )
-                                    )
-                                } else {
-                                    // Shake up small blobs with random sloshing velocities!
-                                    blob.vx += ((Random.nextFloat() - 0.5f) * 450f) * currentPhysicsConfig.shakeInfluence
-                                    blob.vy += ((Random.nextFloat() - 0.5f) * 450f) * currentPhysicsConfig.shakeInfluence
-                                }
-                            }
-                        }
-                        
-                        if (blobsToRemove.isNotEmpty()) {
-                            blobs.removeAll(blobsToRemove)
-                            blobs.addAll(newBlobs)
-                        }
-                    } else {
-                        // Shake sloshes image grid nodes vigorously without splitting them
-                        val blobsCount = blobs.size
-                        for (i in 0 until blobsCount) {
-                            val blob = blobs[i]
-                            blob.vx += ((Random.nextFloat() - 0.5f) * 350f) * currentPhysicsConfig.shakeInfluence
-                            blob.vy += ((Random.nextFloat() - 0.5f) * 350f) * currentPhysicsConfig.shakeInfluence
-                        }
-                    }
-                } else if (sensorHolder.shakeTriggered) {
-                    sensorHolder.shakeTriggered = false // Reset trigger even if reducedMotion is active
-                }
-
-                // D. Viscous Fluid Necking, Pinch-Off, and Re-Merging (Liquid physics stretching)
-                if (currentInteractive) {
-                    if (currentTouch != null) {
-                        if (currentFluidImage != null) {
-                            // In fluid image mode: directly attach the closest node to the finger
-                            var hasAttachedFinger = false
-                            val blobsCount = blobs.size
-                            for (i in 0 until blobsCount) {
-                                if (blobs[i].isAttachedToFinger) {
-                                    hasAttachedFinger = true
-                                    break
-                                }
-                            }
-                            if (!hasAttachedFinger) {
-                                var closestBlob: LavaBlob? = null
-                                var minDist = Float.MAX_VALUE
-                                for (i in 0 until blobsCount) {
-                                    val b = blobs[i]
-                                    if (b.x != -1f) {
-                                        val dx = currentTouch.x - b.x
-                                        val dy = currentTouch.y - b.y
-                                        val dist = hypot(dx, dy)
-                                        if (dist < minDist) {
-                                            minDist = dist
-                                            closestBlob = b
-                                        }
-                                    }
-                                }
-                                closestBlob?.let { b ->
-                                    if (minDist < b.baseRadius * 2.5f) {
-                                        b.isAttachedToFinger = true
-                                    }
-                                }
-                            }
-                        } else {
-                            // Standard lava lamp: elastic daughter blob spawning
-                            var hasAttachedFinger = false
-                            val blobsCount = blobs.size
-                            for (i in 0 until blobsCount) {
-                                if (blobs[i].isAttachedToFinger) {
-                                    hasAttachedFinger = true
-                                    break
-                                }
-                            }
-                            if (!hasAttachedFinger && !dropletReleasedInGesture) {
-                                for (i in 0 until blobsCount) {
-                                    val parent = blobs[i]
-                                    if (parent.x != -1f && parent.connectedBlobId == -1 && !parent.isAttachedToFinger) {
-                                        val dx = currentTouch.x - parent.x
-                                        val dy = currentTouch.y - parent.y
-                                        val dist = hypot(dx, dy)
-                                        val stretchThreshold = parent.baseRadius * 1.4f
-                                        if (dist < stretchThreshold) {
-                                            blobs.add(
-                                                LavaTether.spawnDaughter(
-                                                    parent = parent,
-                                                    touch = currentTouch,
-                                                    touchVelocity = touchVelocity,
-                                                    touchInfluence = currentPhysicsConfig.touchInfluence
-                                                )
-                                            )
-                                            break // Initiate only one stretching droplet per touch frame
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Move all attached blobs directly
-                        val blobsCount = blobs.size
-                        for (i in 0 until blobsCount) {
-                            val b = blobs[i]
-                            if (b.isAttachedToFinger) {
-                                val lag = LavaPhysicsMath.scaleDamping(0.72f, stepScale)
-                                b.x = b.x * lag + currentTouch.x * (1f - lag)
-                                b.y = b.y * lag + currentTouch.y * (1f - lag)
-                                b.vx = touchVelocity.x * currentPhysicsConfig.touchInfluence
-                                b.vy = touchVelocity.y * currentPhysicsConfig.touchInfluence
-                            }
-                        }
-                    } else {
-                        // If touch is released, clear all finger attachments
-                        val blobsCount = blobs.size
-                        for (i in 0 until blobsCount) {
-                            blobs[i].isAttachedToFinger = false
-                        }
-                    }
-
-                    // Process spring dynamics (only for standard lava lamp mode)
-                    if (currentFluidImage == null) {
-                        val pinchedOff = LavaTether.step(
-                            blobs = blobs,
-                            isTouching = currentTouch != null,
-                            touchVelocity = touchVelocity,
-                            touchInfluence = currentPhysicsConfig.touchInfluence,
-                            stepScale = stepScale
-                        )
-                        if (pinchedOff) dropletReleasedInGesture = true
-                    }
-                }
-                
-                // 2.5 Calculate SPH-like Volumetric Interaction (Repulsion for volume + Attraction for cohesion/surface tension)
-                val activeCount = blobs.size
-                val interactingCount = if (isRestoringImage) 0 else activeCount
-                val scaleOscillation = if (reducedMotionVal) 0f else 0.12f
-                for (i in 0 until interactingCount) {
-                    val blobI = blobs[i]
-                    if (blobI.x == -1f) continue
-                    val radiusI = blobI.baseRadius * currentBlobScale * (1f + scaleOscillation * sin(time * blobI.scaleSpeed + blobI.scalePhase))
-                    
-                    for (j in i + 1 until activeCount) {
-                        val blobJ = blobs[j]
-                        if (blobJ.x == -1f) continue
-                        val radiusJ = blobJ.baseRadius * currentBlobScale * (1f + scaleOscillation * sin(time * blobJ.scaleSpeed + blobJ.scalePhase))
-
-                        val dx = blobJ.x - blobI.x
-                        val dy = blobJ.y - blobI.y
-                        
-                        // Cheap squared-distance prune before sqrt: skip pairs clearly out of interaction range.
-                        val minDist = radiusI + radiusJ
-                        val interactionRadius = minDist * 1.6f
-                        val sqDist = dx * dx + dy * dy
-                        val sqInteraction = interactionRadius * interactionRadius
-                        if (sqDist >= sqInteraction || sqDist <= 1f) continue
-
-                        val dist = kotlin.math.sqrt(sqDist)
-                        if (dist < minDist) {
-                            // Volumetric Overlap Repulsion (prevent collapse)
-                            val pushForce = LavaPhysicsMath.calculateSphRepulsionPushForce(
-                                dist = dist,
-                                minDist = minDist,
-                                softRepulsion = currentPhysicsConfig.softRepulsion
-                            )
-                            val fx = (dx / dist) * pushForce
-                            val fy = (dy / dist) * pushForce
-                            
-                            blobI.vx -= fx * stepImpulseWeight
-                            blobI.vy -= fy * stepImpulseWeight
-                            blobJ.vx += fx * stepImpulseWeight
-                            blobJ.vy += fy * stepImpulseWeight
-                        } else {
-                            // Surface Tension / Cohesion Attraction
-                            val pullForce = LavaPhysicsMath.calculateSphCohesionPullForce(
-                                dist = dist,
-                                minDist = minDist,
-                                interactionRadius = interactionRadius
-                            )
-                            val fx = (dx / dist) * pullForce
-                            val fy = (dy / dist) * pullForce
-                            
-                            blobI.vx += fx * stepImpulseWeight
-                            blobI.vy += fy * stepImpulseWeight
-                            blobJ.vx -= fx * stepImpulseWeight
-                            blobJ.vy -= fy * stepImpulseWeight
-                        }
-
-                        // Physical Color Mixing
-                        if (currentColorMixing && dist < interactionRadius) {
-                            val mixRate = (currentColorMixingRate * delta * 2f).coerceIn(0f, 1f)
-                            val mixedColor = blendColorsHSV(blobI.color, blobJ.color, 0.5f)
-                            blobI.color = lerpColorHSV(blobI.color, mixedColor, mixRate)
-                            blobJ.color = lerpColorHSV(blobJ.color, mixedColor, mixRate)
-                        }
-                    }
-                }
-
-                for (i in 0 until activeCount) {
-                    val blob = blobs[i]
-                    // Progress snap recoil oscillation time
-                    if (blob.snapRecoilTime != -1f) {
-                        blob.snapRecoilTime += delta
-                        if (blob.snapRecoilTime > 1.0f) {
-                            blob.snapRecoilTime = -1f
-                        }
-                    }
-
-                    // Initialize inside the bottle coordinates
-                    if (blob.x == -1f) {
-                        // Fully random position across entire glass width and height
-                        blob.x = centerX + (Random.nextFloat() - 0.5f) * (lampWidth * 0.7f)
-                        blob.y = glassTop + Random.nextFloat() * lampHeight
-                    }
-
-                    // A. Vertical Buoyancy / Gravity force
-                    var verticalBuoyancy = when (currentGravityMode) {
-                        LavaGravity.UP -> -110f
-                        LavaGravity.DOWN -> 110f
-                        LavaGravity.ZERO_GRAVITY -> 0f
-                    }
-                    
-                    // Gentle horizontal sin wave drift
-                    var horizontalDrift = if (reducedMotionVal) 0f else sin(time * 0.5f + blob.phaseX) * 20f
-
-                    // Steady forces would shift a restoring image off its rest position and open seams between slices.
-                    // They still play if restoration strength is set to 0.
-                    if (isRestoringImage) {
-                        verticalBuoyancy = 0f
-                        horizontalDrift = 0f
-                    }
-
-                    // B. Viscous Accelerometer Tilt. Vertical slosh is capped below the buoyancy force so that it
-                    // can never reverse gravityMode; image slices have no such force and may move freely.
-                    var tiltForceX = sensorHolder.tiltX * 12f
-                    var tiltForceY = sensorHolder.tiltY * 4f
-                    if (currentFluidImage == null) {
-                        tiltForceY = tiltForceY.coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
-                    }
-                    if (reducedMotionVal || (currentFluidImage != null && !currentEnableTiltDeform)) {
-                        tiltForceX = 0f
-                        tiltForceY = 0f
-                    }
-
-                    // C. Viscous Touch Magnet & Drag Force (Physical attraction and swipe momentum)
-                    var touchForceX = 0f
-                    var touchForceY = 0f
-                    var dragForceX = 0f
-                    var dragForceY = 0f
-                    if (currentInteractive) {
-                        currentTouch?.let { touch ->
-                            val dx = touch.x - blob.x
-                            val dy = touch.y - blob.y
-                            val dist = hypot(dx, dy)
-                            
-                            // 1. Soft Magnetic Attraction (Pulls liquid gently to look viscous, not violent)
-                            val influenceRadius = lampWidth * 1.3f
-                            if (dist < influenceRadius && dist > 5f) {
-                                val pullFactor = (1f - dist / influenceRadius)
-                                val strength = pullFactor * 160f * currentPhysicsConfig.touchInfluence
-                                touchForceX = (dx / dist) * strength
-                                touchForceY = (dy / dist) * strength
-                            }
-                            
-                            // 2. Strong Swipe Momentum (Fluid flow created by finger drag)
-                            val dragRadius = lampWidth * 1.2f
-                            if (dist < dragRadius && touchVelocity != Offset.Zero) {
-                                val dragFactor = (1f - dist / dragRadius)
-                                dragForceX = touchVelocity.x * dragFactor * 0.45f * currentPhysicsConfig.touchInfluence
-                                dragForceY = touchVelocity.y * dragFactor * 0.45f * currentPhysicsConfig.touchInfluence
-                            }
-                        }
-                    }
-
-                    // D. Apply high-viscosity fluid drag (adjustable damping and smoothing weights from physicsConfig)
-                    var vxInput = horizontalDrift + tiltForceX + touchForceX + dragForceX
-                    var vyInput = verticalBuoyancy + tiltForceY + touchForceY + dragForceY
-
-                    // Organic Spring Restoration Force for Fluid Images
-                    if (isRestoringImage && blob.originalX != -1f) {
-                        val rx = blob.originalX - blob.x
-                        val ry = blob.originalY - blob.y
-                        
-                        vxInput += LavaPhysicsMath.calculateSpringRestorationForce(rx, currentImageRestoration)
-                        vyInput += LavaPhysicsMath.calculateSpringRestorationForce(ry, currentImageRestoration)
-                    }
-
-                    blob.vx = LavaPhysicsMath.integrateVelocity(blob.vx, vxInput, stepDamping, stepForceWeight)
-                    blob.vy = LavaPhysicsMath.integrateVelocity(blob.vy, vyInput, stepDamping, stepForceWeight)
-
-                    // Speed Clamping (Viscosity Limit to prevent liquid from disintegrating or scattering)
-                    val maxSpeed = 380f
-                    val currentSpeed = hypot(blob.vx, blob.vy)
-                    if (currentSpeed > maxSpeed) {
-                        blob.vx = LavaPhysicsMath.clampComponentSpeed(blob.vx, currentSpeed, maxSpeed)
-                        blob.vy = LavaPhysicsMath.clampComponentSpeed(blob.vy, currentSpeed, maxSpeed)
-                    }
-
-                    // E. Update positions
-                    blob.x += blob.vx * delta
-                    blob.y += blob.vy * delta
-
-                    // F. Dynamic breathing size (scaled by currentBlobScale via rememberUpdatedState)
-                    val currentRadius = blob.baseRadius * currentBlobScale * (1f + scaleOscillation * sin(time * blob.scaleSpeed + blob.scalePhase))
-
-                    // G. Obstacle Collision Deflection (Slide and deflect smoothly around rectangular UI obstacles)
-                    val obstaclesCount = currentObstacles.size
-                    val obstaclePush = 1f - LavaPhysicsMath.scaleDamping(0.85f, stepScale)
-                    for (oIdx in 0 until obstaclesCount) {
-                        val rect = currentObstacles[oIdx]
-                        val closestX = blob.x.coerceIn(rect.left, rect.right)
-                        val closestY = blob.y.coerceIn(rect.top, rect.bottom)
-                        val dx = blob.x - closestX
-                        val dy = blob.y - closestY
-                        val dist = hypot(dx, dy)
-
-                        if (dist > 0.1f) {
-                            val contactRadius = currentRadius * 1.25f
-                            if (dist < contactRadius) {
-                                val overlap = contactRadius - dist
-                                // Push position slightly outside
-                                blob.x += (dx / dist) * overlap * obstaclePush
-                                blob.y += (dy / dist) * overlap * obstaclePush
-                                
-                                // Apply deflection velocity normal to the obstacle surface
-                                val pushForce = (overlap / contactRadius) * 550f
-                                blob.vx += (dx / dist) * pushForce * stepImpulseWeight
-                                blob.vy += (dy / dist) * pushForce * stepImpulseWeight
-                            }
-                        } else {
-                            // Blob center is inside the rectangle; eject it to the closest edge
-                            LavaPhysicsMath.resolveAabbInsideCollisionInPlace(
-                                blob = blob,
-                                currentRadius = currentRadius,
-                                rectLeft = rect.left,
-                                rectTop = rect.top,
-                                rectRight = rect.right,
-                                rectBottom = rect.bottom
-                            )
-                        }
-                    }
-
-                    if (isRestoringImage) continue
-
-                    if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) {
-                        // H. Strict horizontal boundary collision (Keep strictly within glass tapered width!)
-                        val activeGlassWidth = LavaPhysicsMath.calculateActiveGlassWidth(
-                            y = blob.y,
-                            glassTop = glassTop,
-                            lampHeight = lampHeight,
-                            lampWidth = lampWidth
-                        )
-                        
-                        val minX = centerX - activeGlassWidth / 2f + currentRadius
-                        val maxX = centerX + activeGlassWidth / 2f - currentRadius
-
-                        val boundedX = LavaPhysicsMath.clampBetweenWalls(blob.x, minX, maxX)
-                        if (boundedX != blob.x) {
-                            blob.x = boundedX
-                            blob.vx *= -0.15f
-                        }
-
-                        // I. Strict vertical bounds inside the glass tube
-                        if (blob.y < glassTop + currentRadius * 0.5f) {
-                            blob.y = glassTop + currentRadius * 0.5f
-                            blob.vy *= -0.2f
-                        } else if (blob.y > glassBottom - currentRadius * 0.5f) {
-                            blob.y = glassBottom - currentRadius * 0.5f
-                            blob.vy *= -0.2f
-                        }
-                    } else {
-                        // AMBIENT_BACKGROUND Bounds (Fullscreen wrap)
-                        if (blob.x < -currentRadius) blob.x = width + currentRadius
-                        else if (blob.x > width + currentRadius) blob.x = -currentRadius
-                        
-                        if (blob.y < -currentRadius * 2f) blob.y = height + currentRadius * 2f
-                        else if (blob.y > height + currentRadius * 2f) blob.y = -currentRadius * 2f
-                    }
-                }
-
-                // D. Update ambient micro-particles
-                if (currentEnableParticles && particles.isNotEmpty()) {
-                    val particlesCount = particles.size
-                    val blobsCount = blobs.size
-                    val particleDrag = LavaPhysicsMath.scaleDamping(0.90f, stepScale)
-                    
-                    for (pIdx in 0 until particlesCount) {
-                        val p = particles[pIdx]
-                        // Convection flow (drifts up or down depending on gravityMode)
-                        val convectionForce = when (currentGravityMode) {
-                            LavaGravity.UP -> -40f
-                            LavaGravity.DOWN -> 40f
-                            LavaGravity.ZERO_GRAVITY -> 0f
-                        }
-                        
-                        // Device tilt sloshing force on micro-dust
-                        val tiltForceX = if (reducedMotionVal) 0f else sensorHolder.tiltX * 2.5f
-                        val tiltForceY = if (reducedMotionVal) 0f else sensorHolder.tiltY
-                            .coerceIn(-MAX_PARTICLE_VERTICAL_TILT_FORCE, MAX_PARTICLE_VERTICAL_TILT_FORCE)
-                        
-                        p.vx += tiltForceX * delta
-                        p.vy += (convectionForce + tiltForceY) * delta
-                        
-                        // Radial repulsion displacement from all floating lava blobs
-                        for (bIdx in 0 until blobsCount) {
-                            val blob = blobs[bIdx]
-                            if (blob.x == -1f) continue
-                            val bRadius = blob.baseRadius * currentBlobScale * (1f + scaleOscillation * sin(time * blob.scaleSpeed + blob.scalePhase))
-                            val dx = p.x - blob.x
-                            val dy = p.y - blob.y
-                            
-                            val sqDist = dx * dx + dy * dy
-                            val influenceRadius = bRadius * 1.4f
-                            val sqInfluence = influenceRadius * influenceRadius
-                            
-                            if (sqDist < sqInfluence && sqDist > 1f) {
-                                val dist = kotlin.math.sqrt(sqDist)
-                                val forceFactor = (1f - dist / influenceRadius)
-                                // Soft physical displacement push normal to blob surface
-                                val pushForce = forceFactor * 160f
-                                p.vx += (dx / dist) * pushForce * delta
-                                p.vy += (dy / dist) * pushForce * delta
-                            }
-                        }
-                        
-                        // Apply liquid viscosity drag on particles
-                        p.vx *= particleDrag
-                        p.vy *= particleDrag
-                        
-                        // Apply position updates
-                        p.x += p.vx * delta
-                        p.y += p.vy * delta
-                        
-                        // Boundary wrapping for beautiful continuous particle drift
-                        if (currentContainerMode == LavaContainerMode.GLASS_BOTTLE) {
-                            val relativeHeightProgress = (p.y - glassTop) / lampHeight
-                            val activeGlassWidth = lampWidth * (0.6f + relativeHeightProgress * 0.4f)
-                            val minX = centerX - activeGlassWidth / 2f
-                            val maxX = centerX + activeGlassWidth / 2f
-                            
-                            if (p.x < minX) {
-                                p.x = maxX - 2f
-                                p.vx = -kotlin.math.abs(p.vx) * 0.1f
-                            } else if (p.x > maxX) {
-                                p.x = minX + 2f
-                                p.vx = kotlin.math.abs(p.vx) * 0.1f
-                            }
-                            
-                            if (p.y < glassTop) {
-                                p.y = glassBottom - 5f
-                                p.x = centerX + (Random.nextFloat() - 0.5f) * lampWidth * 0.7f
-                            } else if (p.y > glassBottom) {
-                                p.y = glassTop + 5f
-                                p.x = centerX + (Random.nextFloat() - 0.5f) * lampWidth * 0.5f
-                            }
-                        } else {
-                            // Fullscreen wrapping
-                            if (p.x < 0f) p.x = width
-                            else if (p.x > width) p.x = 0f
-                            
-                            if (p.y < 0f) p.y = height
-                            else if (p.y > height) p.y = 0f
-                        }
-                    }
-                }
-            }
-        }
+    // The shader is compiled once; the effect is rebuilt when one of its inputs changes
+    val shader = remember(shaderConfig.enabled) { LavaMetaballEffect.createShader(shaderConfig) }
+    val metaballEffect = remember(viscosity, shaderConfig, fluidImage == null, shader) {
+        if (fluidImage == null) LavaMetaballEffect.create(LavaMelt.of(viscosity), shaderConfig, shader) else null
     }
 
-    // 4. Pre-generate micro-grain noise bitmap for tactile matte finish.
-    // Uses ALPHA_8 (1 byte/pixel instead of 4) and a remembered Paint+BitmapShader so the
-    // shader/paint are not reallocated on every draw.
-    val showNoise = noiseOverlay && containerMode == LavaContainerMode.GLASS_BOTTLE && glassStyle == LavaGlassStyle.REALISTIC_3D
-    val noiseBitmap = remember(showNoise) {
-        if (!showNoise) null else LavaRenderUtils.generateNoiseBitmap()
-    }
+    val isBottle = containerMode == LavaContainerMode.GLASS_BOTTLE
+    val hasChrome = isBottle && glassStyle == LavaGlassStyle.REALISTIC_3D
+    val noisePaint = rememberNoisePaint(enabled = noiseOverlay && hasChrome)
 
-    val noisePaint = remember(noiseBitmap) {
-        noiseBitmap?.let {
-            Paint().apply {
-                isAntiAlias = false
-                shader = BitmapShader(it, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-                color = android.graphics.Color.WHITE
-            }
-        }
-    }
-
-    // Explicit Lifecycle and Memory Cleanup: clear shader reference and safely recycle native bitmap on dispose.
-    DisposableEffect(noiseBitmap) {
-        onDispose {
-            noisePaint?.shader = null
-            noiseBitmap?.let { bmp ->
-                if (!bmp.isRecycled) {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        if (!bmp.isRecycled) {
-                            bmp.recycle()
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 5. Interactivity touch detector
-    val pointerModifier = Modifier.lavaTouchDetector(interactive, touchHolder)
-
-    // Cached RenderEffect chain, rebuilt only when one of its inputs changes. The effect takes a snapshot of the
-    // shader uniforms when it is created, so every shaderConfig value has to be part of the key.
-    val cachedMetaballRenderEffect: androidx.compose.ui.graphics.RenderEffect? = remember(viscosity, shaderConfig, fluidImage == null, runtimeShader) {
-        val isEmulator = Build.FINGERPRINT.contains("generic") ||
-                       Build.FINGERPRINT.contains("unknown") ||
-                       Build.MODEL.contains("google_sdk") ||
-                       Build.MODEL.contains("Emulator") ||
-                       Build.MODEL.contains("Android SDK built for x86") ||
-                       Build.BRAND.contains("generic") ||
-                       Build.DEVICE.contains("generic")
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isEmulator && fluidImage == null) {
-            val (blurRadius, alphaMul, alphaAdd) = when (viscosity) {
-                LavaViscosity.WATER -> Triple(18f, 70f, -3500f)
-                LavaViscosity.STANDARD -> Triple(32f, 45f, -2250f)
-                LavaViscosity.THICK_HONEY -> Triple(50f, 30f, -1500f)
-            }
-            val blur = android.graphics.RenderEffect.createBlurEffect(
-                blurRadius, blurRadius, android.graphics.Shader.TileMode.CLAMP
-            )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderConfig.enabled && runtimeShader != null) {
-                val thresholdVal = when (viscosity) {
-                    LavaViscosity.WATER -> 0.21f
-                    LavaViscosity.STANDARD -> 0.20f
-                    LavaViscosity.THICK_HONEY -> 0.18f
-                }
-                runtimeShader.setFloatUniform("threshold", thresholdVal)
-                runtimeShader.setFloatUniform("refractionStrength", shaderConfig.refractionStrength)
-                runtimeShader.setFloatUniform("lightDir", shaderConfig.lightDirectionX, shaderConfig.lightDirectionY, 0.7f)
-                runtimeShader.setFloatUniform("lightColor", 1.0f, 1.0f, 1.0f)
-                runtimeShader.setFloatUniform("specularIntensity", shaderConfig.specularIntensity)
-                runtimeShader.setFloatUniform("specularPower", shaderConfig.specularPower)
-                val shaderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(
-                    runtimeShader, "inputShader"
-                )
-                android.graphics.RenderEffect.createChainEffect(shaderEffect, blur).asComposeRenderEffect()
-            } else {
-                val matrix = floatArrayOf(
-                    1f, 0f, 0f, 0f, 0f,
-                    0f, 1f, 0f, 0f, 0f,
-                    0f, 0f, 1f, 0f, 0f,
-                    0f, 0f, 0f, alphaMul, alphaAdd
-                )
-                val colorFilter = android.graphics.RenderEffect.createColorFilterEffect(
-                    ColorMatrixColorFilter(matrix)
-                )
-                android.graphics.RenderEffect.createChainEffect(colorFilter, blur).asComposeRenderEffect()
-            }
-        } else null
-    }
-
-    // =========================================================================
-    // MULTI-LAYERED COMPOSITION STRUCTURE FOR FLUID METABALLS AND SHARP CHROME
-    // =========================================================================
     Box(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer { rotationZ = lampRotation }
-            .background(resolvedBgColor)
+            .background(backgroundColor)
             .onSizeChanged { size = it }
     ) {
-        val width = size.width.toFloat()
-        val height = size.height.toFloat()
-
-        if (width > 0f && height > 0f) {
-            val lampWidth = width * 0.55f
-            val lampHeight = height * 0.75f
-            val centerX = width / 2f
-            val centerY = height * 0.45f
-            val glassTop = centerY - lampHeight / 2f
-            val glassBottom = centerY + lampHeight / 2f
-
-            // Cache pool brushes so we don't recreate them every frame inside Canvas draw
-            val bottomPoolBrush = remember(activeColors, size) {
-                if (activeColors.isNotEmpty()) {
-                    val bottomPoolRadius = lampWidth * 0.45f
-                    Brush.radialGradient(
-                        0.0f to activeColors[0],
-                        0.45f to activeColors[0],
-                        0.75f to activeColors[0].copy(alpha = 0.6f),
-                        1.0f to Color.Transparent,
-                        center = Offset(centerX, glassBottom + 20f),
-                        radius = bottomPoolRadius
-                    )
-                } else null
+        if (size.width > 0 && size.height > 0) {
+            val chamber = remember(size) { LavaChamber(size.width.toFloat(), size.height.toFloat()) }
+            val bottomPoolBrush = remember(activeColors, chamber) {
+                reservoirBrush(activeColors.first(), Offset(chamber.centerX, chamber.glassBottom + 20f), chamber.lampWidth * 0.45f)
+            }
+            val topPoolBrush = remember(activeColors, chamber) {
+                reservoirBrush(activeColors.last(), Offset(chamber.centerX, chamber.glassTop - 15f), chamber.lampWidth * 0.32f)
+            }
+            val glassPath = remember(chamber) {
+                with(chamber) { LavaRenderUtils.buildGlassBottlePath(lampWidth, lampHeight, glassTop, glassBottom, centerX, centerY) }
             }
 
-            val topPoolBrush = remember(activeColors, size) {
-                if (activeColors.isNotEmpty()) {
-                    val topPoolRadius = lampWidth * 0.32f
-                    Brush.radialGradient(
-                        0.0f to activeColors.last(),
-                        0.45f to activeColors.last(),
-                        0.75f to activeColors.last().copy(alpha = 0.6f),
-                        1.0f to Color.Transparent,
-                        center = Offset(centerX, glassTop - 15f),
-                        radius = topPoolRadius
-                    )
-                } else null
-            }
-
-            // Build Tapered Glass Bottle Chamber Path -- cached by size; rebuilt only on size change.
-            val glassPath = remember(size) {
-                LavaRenderUtils.buildGlassBottlePath(lampWidth, lampHeight, glassTop, glassBottom, centerX, centerY)
-            }
-
-            // LAYER 0: Custom full background image (drawn behind the entire component)
-            wholeBackgroundImage?.let { bg ->
+            customBackground?.wholeImage?.let { image ->
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawImage(
-                        image = bg,
-                        dstSize = IntSize(width.toInt(), height.toInt())
-                    )
+                    drawImage(image = image, dstSize = size)
                 }
             }
 
-            // LAYER 1: Ambient Shadow Glow and Glass Backdrop Liquid
-            if (containerMode == LavaContainerMode.GLASS_BOTTLE) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                // Draw Ambient Backdrop Shadow Glow behind the whole lamp
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(style.chamberBackdrop.copy(alpha = 0.3f), Color.Transparent),
-                        center = Offset(centerX, centerY),
-                        radius = lampHeight * 0.6f
-                    ),
-                    size = Size(width, height)
-                )
-
-                // Draw Glowing Glass Backdrop Liquid
-                clipPath(glassPath) {
-                    if (chamberBackgroundImage != null) {
-                        drawImage(
-                            image = chamberBackgroundImage,
-                            dstOffset = IntOffset((centerX - lampWidth).toInt(), glassTop.toInt()),
-                            dstSize = IntSize((lampWidth * 2f).toInt(), lampHeight.toInt())
-                        )
-                    } else {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    style.chamberBackdrop.copy(alpha = 0.95f),
-                                    style.chamberBackdrop.copy(alpha = 0.7f),
-                                    style.chamberBackdrop.copy(alpha = 0.9f)
-                                ),
-                                startY = glassTop,
-                                endY = glassBottom
-                            ),
-                            topLeft = Offset(centerX - lampWidth, glassTop),
-                            size = Size(lampWidth * 2f, lampHeight)
-                        )
-                    }
-                }
-            }
-            } // end showGlassBottle Layer 1
-
-            // Helper function for graphicsLayer modifier; the RenderEffect chain itself is cached in
-            // `cachedMetaballRenderEffect` (computed once per relevant config change) so that draw
-            // passes only assign a reference instead of rebuilding the chain.
-            val metaballGraphicsLayer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-                renderEffect = cachedMetaballRenderEffect
+            if (isBottle) {
+                GlassBottleBackdrop(chamber, glassPath, style.chamberBackdrop, customBackground?.chamberImage)
             }
 
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(pointerModifier)
-                    .graphicsLayer(block = metaballGraphicsLayer)
+                    .lavaTouchDetector(interactive, simulation.touch)
+                    .graphicsLayer { renderEffect = metaballEffect }
             ) {
-                val drawTime = time
-
-                // Conditionally clip blobs to the glass path or draw freely as background
-                val doDrawBlobs: () -> Unit = {
-                    // A. Draw Tapered Glowing Bottom Reservoir (only inside bottle)
-                    if (containerMode == LavaContainerMode.GLASS_BOTTLE && bottomPoolBrush != null) {
-                        val bottomPoolRadius = lampWidth * 0.45f
-                        drawCircle(
-                            brush = bottomPoolBrush,
-                            radius = bottomPoolRadius,
-                            center = Offset(centerX, glassBottom + 20f),
-                            blendMode = BlendMode.SrcOver
-                        )
+                if (isBottle) {
+                    clipPath(glassPath) {
+                        // Glowing reservoirs at both ends of the bottle
+                        drawCircle(bottomPoolBrush, chamber.lampWidth * 0.45f, Offset(chamber.centerX, chamber.glassBottom + 20f))
+                        drawCircle(topPoolBrush, chamber.lampWidth * 0.32f, Offset(chamber.centerX, chamber.glassTop - 15f))
+                        drawBlobs(simulation, config, chamber, blobImages, pulseSpeed)
                     }
-
-                    // B. Draw Tapered Glowing Top Reservoir (only inside bottle)
-                    if (containerMode == LavaContainerMode.GLASS_BOTTLE && topPoolBrush != null) {
-                        val topPoolRadius = lampWidth * 0.32f
-                        drawCircle(
-                            brush = topPoolBrush,
-                            radius = topPoolRadius,
-                            center = Offset(centerX, glassTop - 15f),
-                            blendMode = BlendMode.SrcOver
-                        )
-                    }
-
-                    // C. Draw Floating Dynamic Physics-Based Blobs
-                    val imgTargetWidth = if (fluidImage != null) {
-                        val imageRatio = fluidImage.width.toFloat() / fluidImage.height.toFloat()
-                        val containerRatio = width / height
-                        if (containerMode == LavaContainerMode.GLASS_BOTTLE) lampWidth * 0.8f else {
-                            if (imageRatio > containerRatio) width else height * imageRatio
-                        }
-                    } else if (containerMode == LavaContainerMode.GLASS_BOTTLE) lampWidth * 0.8f else width * 0.8f
-
-                    val imgTargetHeight = if (fluidImage != null) {
-                        val imageRatio = fluidImage.width.toFloat() / fluidImage.height.toFloat()
-                        val containerRatio = width / height
-                        if (containerMode == LavaContainerMode.GLASS_BOTTLE) lampHeight * 0.7f else {
-                            if (imageRatio > containerRatio) width / imageRatio else height
-                        }
-                    } else if (containerMode == LavaContainerMode.GLASS_BOTTLE) lampHeight * 0.7f else height * 0.7f
-                    
-                    val scaleOscillation = if (reducedMotion) 0f else 0.12f
-                    // 0 disables the reaction; above 1 only the dance speed keeps increasing
-                    val audioResponse = audioInfluence.coerceAtMost(1f)
-
-                    blobs.forEachIndexed { index, blob ->
-                        if (blob.x == -1f) return@forEachIndexed
-
-                        val pulseFactor = if (pulseSpeed > 0f && !reducedMotion) (1f + 0.15f * sin(time * pulseSpeed)) else 1f
-                        
-                        // Dynamic frequency scale factor mapping
-                        val bandValue = if (currentAudioBands.isNotEmpty()) {
-                            currentAudioBands[index % currentAudioBands.size].coerceIn(0f, 1f) * audioResponse
-                        } else {
-                            0f
-                        }
-                        
-                        val audioScaleFactor = 1f + bandValue * 1.5f
-                        var radius = blob.baseRadius * blobScale * pulseFactor * audioScaleFactor * (1f + scaleOscillation * sin(drawTime * blob.scaleSpeed + blob.scalePhase))
-
-                        if (blob.connectedBlobId != -1) {
-                            var sibling: LavaBlob? = null
-                            val bCount = blobs.size
-                            for (sIdx in 0 until bCount) {
-                                if (blobs[sIdx].id == blob.connectedBlobId) {
-                                    sibling = blobs[sIdx]
-                                    break
-                                }
-                            }
-                            if (sibling != null) {
-                                val dx = sibling.x - blob.x
-                                val dy = sibling.y - blob.y
-                                val dist = hypot(dx, dy)
-                                val limit = blob.baseRadius * 2.3f
-                                val stretchRatio = (dist / limit).coerceIn(0f, 1f)
-                                radius *= (1.0f - stretchRatio * 0.28f)
-                            }
-                        }
-
-                        if (blob.snapRecoilTime != -1f) {
-                            val t = blob.snapRecoilTime
-                            val recoilScale = 1f - 0.24f * kotlin.math.cos(t * 16f) * kotlin.math.exp(-t * 4.5f)
-                            radius *= recoilScale
-                        }
-
-                        // Thermal & Kinetic Color Shift
-                        val verticalRatio = ((blob.y - glassTop) / lampHeight).coerceIn(0f, 1f)
-                        val speedFactor = hypot(blob.vx, blob.vy) / 380f // 380 is maxSpeed
-                        
-                        // Warmer colors at bottom, slightly cooler/darker at top
-                        // Higher speed = brighter glow
-                        val rFactor = (0.8f + 0.2f * verticalRatio + 0.1f * speedFactor).coerceIn(0f, 1f)
-                        val gFactor = (0.9f + 0.1f * speedFactor).coerceIn(0f, 1f)
-                        val bFactor = (1.0f - 0.2f * verticalRatio + 0.1f * speedFactor).coerceIn(0f, 1f)
-                        
-                        val thermalColor = Color(
-                            red = blob.color.red * rFactor,
-                            green = blob.color.green * gFactor,
-                            blue = blob.color.blue * bFactor,
-                            alpha = blob.color.alpha
-                        )
-
-                        // Audio dynamic white blend glow color shift
-                        val resolvedColor = if (bandValue > 0.05f) {
-                            val blendFactor = bandValue * 0.85f
-                            Color(
-                                red = thermalColor.red * (1f - blendFactor) + 1.0f * blendFactor,
-                                green = thermalColor.green * (1f - blendFactor) + 1.0f * blendFactor,
-                                blue = thermalColor.blue * (1f - blendFactor) + 1.0f * blendFactor,
-                                alpha = thermalColor.alpha
-                            )
-                        } else {
-                            thermalColor
-                        }
-
-                        if (fluidImage != null && blob.originalX != -1f) {
-                            // Slightly oversized so that neighbouring slices leave no seams
-                            val overlap = 1.01f
-                            val drawCellW = blob.srcW / fluidImage.width * imgTargetWidth * overlap
-                            val drawCellH = blob.srcH / fluidImage.height * imgTargetHeight * overlap
-                            val srcLeft = blob.srcX.roundToInt().coerceIn(0, fluidImage.width - 1)
-                            val srcTop = blob.srcY.roundToInt().coerceIn(0, fluidImage.height - 1)
-                            val srcRight = (blob.srcX + blob.srcW).roundToInt().coerceIn(srcLeft + 1, fluidImage.width)
-                            val srcBottom = (blob.srcY + blob.srcH).roundToInt().coerceIn(srcTop + 1, fluidImage.height)
-                            drawImage(
-                                image = fluidImage,
-                                srcOffset = IntOffset(srcLeft, srcTop),
-                                srcSize = IntSize(srcRight - srcLeft, srcBottom - srcTop),
-                                dstOffset = IntOffset((blob.x - drawCellW / 2f).roundToInt(), (blob.y - drawCellH / 2f).roundToInt()),
-                                dstSize = IntSize(ceil(drawCellW).toInt(), ceil(drawCellH).toInt())
-                            )
-                        } else if (blobImages != null && blobImages.isNotEmpty()) {
-                            val bitmap = blobImages[blob.imageIndex % blobImages.size]
-                            drawImage(
-                                image = bitmap,
-                                dstOffset = IntOffset((blob.x - radius).toInt(), (blob.y - radius).toInt()),
-                                dstSize = IntSize((radius * 2).toInt(), (radius * 2).toInt())
-                            )
-                        } else {
-                            val cachedColor = blob.cachedBrushColor
-                            val needsNewBrush = cachedColor == null ||
-                                    kotlin.math.abs(resolvedColor.red - cachedColor.red) > 0.015f ||
-                                    kotlin.math.abs(resolvedColor.green - cachedColor.green) > 0.015f ||
-                                    kotlin.math.abs(resolvedColor.blue - cachedColor.blue) > 0.015f ||
-                                    kotlin.math.abs(resolvedColor.alpha - cachedColor.alpha) > 0.015f
-
-                            if (needsNewBrush) {
-                                blob.cachedBrushColor = resolvedColor
-                                blob.cachedBrush = Brush.radialGradient(
-                                    0.0f to resolvedColor,
-                                    0.6f to resolvedColor.copy(alpha = 0.7f),
-                                    1.0f to Color.Transparent,
-                                    center = Offset.Zero,
-                                    radius = 1f
-                                )
-                            }
-
-                            val brushToUse = blob.cachedBrush
-                            if (brushToUse != null) {
-                                withTransform({
-                                    translate(blob.x, blob.y)
-                                    scale(radius, radius, pivot = Offset.Zero)
-                                }) {
-                                    drawCircle(
-                                        brush = brushToUse,
-                                        radius = 1f,
-                                        center = Offset.Zero,
-                                        blendMode = BlendMode.Plus
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (containerMode == LavaContainerMode.GLASS_BOTTLE) {
-                    clipPath(glassPath) { doDrawBlobs() }
                 } else {
-                    doDrawBlobs()
+                    drawBlobs(simulation, config, chamber, blobImages, pulseSpeed)
                 }
             }
 
-            // LAYER 2: Ambient micro-particles (glowing neon dust). Kept out of the metaball layer because its blur and
-            // alpha threshold would erase shapes this small.
             if (enableParticles) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Particles are not snapshot state: reading the clock redraws them on every simulation step
-                    @Suppress("UNUSED_VARIABLE") val redrawTick = time
-
-                    val drawParticles: () -> Unit = {
-                        for (i in 0 until particles.size) {
-                            val p = particles[i]
-                            val colorIndex = (p.speedPhase * 5f).toInt().coerceAtLeast(0)
-                            val baseColor = activeColors[colorIndex % activeColors.size]
-                            drawCircle(
-                                color = Color(
-                                    red = baseColor.red * 0.4f + 0.6f,
-                                    green = baseColor.green * 0.4f + 0.6f,
-                                    blue = baseColor.blue * 0.4f + 0.6f,
-                                    alpha = p.alpha
-                                ),
-                                radius = p.radius,
-                                center = Offset(p.x, p.y)
-                            )
-                        }
-                    }
-
-                    if (containerMode == LavaContainerMode.GLASS_BOTTLE) {
-                        clipPath(glassPath) { drawParticles() }
+                    if (isBottle) {
+                        clipPath(glassPath) { drawParticles(simulation, activeColors) }
                     } else {
-                        drawParticles()
+                        drawParticles(simulation, activeColors)
                     }
                 }
             }
 
-            // LAYER 3: Sharp Gloss reflections, metallic base and cap (only when bottle is shown and 3D style requested)
-            if (containerMode == LavaContainerMode.GLASS_BOTTLE && glassStyle == LavaGlassStyle.REALISTIC_3D) {
-            // Cache metallic chrome resources by size; rebuilt only on resize.
-            val metallicBrush = remember(size) {
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFF2C2D35), // Dark chrome edge
-                        Color(0xFF4C4E58), // Medium metal
-                        Color(0xFFE2E4EB), // Bright reflective chrome core
-                        Color(0xFF636572), // Soft metal shadow
-                        Color(0xFF1E1F24)  // Dark chrome edge
-                    ),
-                    startX = centerX - lampWidth / 2f,
-                    endX = centerX + lampWidth / 2f
-                )
-            }
-            val baseTopWidth = lampWidth * 0.95f
-            val baseBottomWidth = lampWidth * 1.15f
-            val baseHeight = lampHeight * 0.16f
-            val baseBottomY = glassBottom + baseHeight
-            val basePath = remember(size) {
-                Path().apply {
-                    moveTo(centerX - baseTopWidth / 2f, glassBottom)
-                    lineTo(centerX + baseTopWidth / 2f, glassBottom)
-                    lineTo(centerX + baseBottomWidth / 2f, baseBottomY)
-                    lineTo(centerX - baseBottomWidth / 2f, baseBottomY)
-                    close()
-                }
-            }
-            val capBottomWidth = lampWidth * 0.65f
-            val capTopWidth = lampWidth * 0.5f
-            val capHeight = lampHeight * 0.08f
-            val capTopY = glassTop - capHeight
-            val capPath = remember(size) {
-                Path().apply {
-                    moveTo(centerX - capBottomWidth / 2f, glassTop)
-                    lineTo(centerX + capBottomWidth / 2f, glassTop)
-                    lineTo(centerX + capTopWidth / 2f, capTopY)
-                    lineTo(centerX - capTopWidth / 2f, capTopY)
-                    close()
-                }
-            }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                // A. Draw Curved Glass Reflex Highlights (drawn on top of blurred blobs!)
-                clipPath(glassPath) {
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.18f),
-                                Color.White.copy(alpha = 0.02f),
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.05f)
-                            ),
-                            start = Offset(centerX - lampWidth * 0.4f, glassTop),
-                            end = Offset(centerX + lampWidth * 0.4f, glassTop)
-                        ),
-                        topLeft = Offset(centerX - lampWidth, glassTop),
-                        size = Size(lampWidth * 2f, lampHeight)
-                    )
-
-                    // Dynamic diagonal gloss highlight line
-                    val reflexWidth = lampWidth * 0.08f
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent),
-                            startX = centerX - lampWidth * 0.35f,
-                            endX = centerX - lampWidth * 0.35f + reflexWidth
-                        ),
-                        topLeft = Offset(centerX - lampWidth * 0.35f, glassTop),
-                        size = Size(reflexWidth, lampHeight)
-                    )
-                }
-
-                // B. Draw Solid Metallic Cap and Base (resources cached above)
-                drawPath(path = basePath, brush = metallicBrush)
-
-                // Glowing trim line
-                drawLine(
-                    color = Color.White.copy(alpha = 0.25f),
-                    start = Offset(centerX - baseTopWidth / 2f, glassBottom),
-                    end = Offset(centerX + baseTopWidth / 2f, glassBottom),
-                    strokeWidth = 3f
-                )
-
-                drawPath(path = capPath, brush = metallicBrush)
-
-                // C. Draw high-performance hardware tiled cinematic noise overlay (cached Paint+Shader)
-                val cachedNoisePaint = noisePaint
-                if (cachedNoisePaint != null) {
-                    drawContext.canvas.nativeCanvas.drawRect(
-                        0f, 0f, size.width.toFloat(), size.height.toFloat(), cachedNoisePaint
-                    )
-                }
-            }
-            } // end showGlassBottle Layer 3
+            if (hasChrome) GlassBottleChrome(chamber, glassPath, noisePaint)
         }
     }
 }
 
+/** Glow of the liquid that collects at one end of the bottle. */
+private fun reservoirBrush(color: Color, center: Offset, radius: Float) = Brush.radialGradient(
+    0.0f to color,
+    0.45f to color,
+    0.75f to color.copy(alpha = 0.6f),
+    1.0f to Color.Transparent,
+    center = center,
+    radius = radius
+)
+
+/** Steps [simulation] on display frames, at most [targetFps] times per second, while the app is visible. */
+@Composable
+private fun LavaFrameLoop(simulation: LavaSimulation, targetFps: Int) {
+    val currentTargetFps by rememberUpdatedState(targetFps)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, simulation) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val frameLimiter = LavaFrameLimiter()
+            simulation.onLoopStarted()
+            while (isActive) {
+                val elapsedSeconds = frameLimiter.onFrame(withFrameNanos { it }, currentTargetFps)
+                if (elapsedSeconds == LavaFrameLimiter.SKIP) {
+                    // Sleep through long gaps, waking early enough not to miss the frame that is due.
+                    val sleepMillis = frameLimiter.remainingNanos / 1_000_000L - 8L
+                    if (sleepMillis > 0L) delay(sleepMillis)
+                    continue
+                }
+                simulation.step(elapsedSeconds.coerceAtMost(0.066f))
+            }
+        }
+    }
+}

@@ -32,6 +32,9 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew test
 
+      - name: Check Public API
+        run: ./gradlew :lavalamp:apiCheck
+
       - name: Lint Library
         run: ./gradlew :lavalamp:lintRelease
 
