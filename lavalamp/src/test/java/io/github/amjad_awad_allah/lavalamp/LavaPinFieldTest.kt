@@ -1,5 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,12 +11,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -86,6 +91,20 @@ class LavaPinFieldTest {
         pin = "123"
         rule.waitForIdle()
         rule.runOnIdle { assertEquals("123", pin) }
+    }
+
+    @Test
+    fun `its cells shrink to fit a narrow space`() {
+        pin = "123456"
+        var space by mutableStateOf(320.dp)
+        rule.setContent {
+            Box(Modifier.requiredWidth(space)) {
+                LavaPinField(pin, {}, Modifier.testTag("pin"), length = 6, showDigits = true)
+            }
+        }
+        field.assertWidthIsEqualTo(312.dp).assertHeightIsEqualTo(88.4.dp)
+        space = 240.dp
+        field.assertWidthIsEqualTo(240.dp).assertHeightIsEqualTo(68.dp)
     }
 
     @Test

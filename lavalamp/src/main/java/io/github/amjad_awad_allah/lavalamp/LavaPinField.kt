@@ -4,8 +4,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextRange
@@ -38,11 +40,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrain
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Default values of [LavaPinField]. */
 object LavaPinFieldDefaults {
@@ -65,8 +71,8 @@ object LavaPinFieldDefaults {
  *
  * @param value The digits so far. Anything after the first [length] characters is ignored.
  * @param onValueChange Called with the new digits, never with anything else and never with more than [length].
- * @param modifier Place of the field, and focus. Its size follows from [length]. Name the field for screen readers with
- * `Modifier.semantics { contentDescription = "PIN" }`.
+ * @param modifier Place of the field, and focus. Its size follows from [length], and its cells shrink if that is wider
+ * than the space for it. Name the field for screen readers with `Modifier.semantics { contentDescription = "PIN" }`.
  * @param length Number of digits.
  * @param enabled When false, the field takes no input and is shown faded.
  * @param readOnly Shows no keyboard and takes no input, for a screen with its own number keys. The next cell is always
@@ -128,17 +134,27 @@ fun LavaPinField(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 Modifier
-                    .size(CellWidth * length, CellWidth * HEIGHT_IN_CELLS)
+                    .cells(length)
                     .alpha(if (enabled) 1f else 0.5f)
             ) {
                 Box(Modifier.alpha(0f)) { textField() }
                 Drops(motion, cellColors, errorColor, digits.length.takeIf { enabled && (isFocused || readOnly) }, Modifier.matchParentSize())
                 if (showDigits) {
-                    Digits(digits, motion, if (isError) List(length) { errorColor } else cellColors, Modifier.align(Alignment.BottomStart))
+                    Digits(digits, motion, if (isError) List(length) { errorColor } else cellColors, Modifier.align(Alignment.BottomStart).fillMaxWidth())
                 }
             }
         }
     }
+}
+
+/** Gives the content exactly the size of the cells, which are narrower than [CellWidth] where that does not fit. */
+private fun Modifier.cells(count: Int) = layout { measurable, constraints ->
+    var width = (CellWidth.toPx() * count).roundToInt()
+    if (constraints.hasBoundedWidth) width = width.coerceAtMost(constraints.maxWidth)
+    val height = (width * HEIGHT_IN_CELLS / count).roundToInt()
+    val content = measurable.measure(Constraints.fixed(width, height))
+    val outer = constraints.constrain(IntSize(width, height))
+    layout(outer.width, outer.height) { content.place(0, outer.height - height) }
 }
 
 /** Only to be seen. Screen readers read the text field. */
@@ -146,20 +162,24 @@ fun LavaPinField(
 private fun Digits(digits: String, motion: LavaPinMotion, colors: List<Color>, modifier: Modifier) {
     Row(modifier.clearAndSetSemantics {}) {
         colors.forEachIndexed { index, color ->
-            Box(Modifier.size(CellWidth), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.weight(1f).aspectRatio(1f).graphicsLayer {
+                    @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
+                    translationX = motion.shake * size.width
+                    translationY = motion.drops[index].y * size.width
+                    scaleX = size.width / CellWidth.toPx()
+                    scaleY = scaleX
+                    alpha = motion.drops[index].size
+                },
+                contentAlignment = Alignment.Center
+            ) {
                 BasicText(
                     text = digits.getOrNull(index)?.toString().orEmpty(),
                     style = TextStyle(
                         color = legibleContentColor(listOf(color)),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
-                    ),
-                    modifier = Modifier.graphicsLayer {
-                        @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
-                        translationX = motion.shake * CellWidth.toPx()
-                        translationY = motion.drops[index].y * CellWidth.toPx()
-                        alpha = motion.drops[index].size
-                    }
+                    )
                 )
             }
         }
@@ -203,14 +223,14 @@ private fun Drops(
     val errorPaint = remember(errorColor) { LavaDropPaint(errorColor) }
 
     fun DrawScope.cellCenter(index: Int, shift: Float): Offset {
-        val cell = CellWidth.toPx()
+        val cell = size.width / colors.size
         return Offset((index + 0.5f + shift) * cell, size.height - cell / 2f)
     }
 
     Box(
         modifier.drawBehind {
             @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
-            val cell = CellWidth.toPx()
+            val cell = size.width / colors.size
             colors.forEachIndexed { index, own ->
                 val color = lerp(own, errorColor, motion.alarm)
                 val center = cellCenter(index, motion.shake)
@@ -223,10 +243,10 @@ private fun Drops(
     )
     Box(
         modifier
-            .graphicsLayer { renderEffect = effects.forBlobRadius(CellWidth.toPx() * DROP_RADIUS) }
+            .graphicsLayer { renderEffect = effects.forBlobRadius(size.width / colors.size * DROP_RADIUS) }
             .drawBehind {
                 @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
-                val cell = CellWidth.toPx()
+                val cell = size.width / colors.size
                 val radius = cell * DROP_RADIUS
                 val isMelted = effects.forBlobRadius(radius) != null
                 fun paint(index: Int) = when (motion.alarm) {
@@ -261,6 +281,7 @@ private fun DrawScope.drawSplash(time: Float, center: Offset, cell: Float, paint
     }
 }
 
+/** Of a cell with enough space. */
 private val CellWidth = 52.dp
 
 /** The cells are at the bottom, with space above for the drops to fall. */
