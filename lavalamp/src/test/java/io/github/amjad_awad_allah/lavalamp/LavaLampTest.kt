@@ -106,6 +106,25 @@ class LavaLampTest {
     }
 
     @Test
+    fun `lamps that come later know the battery saver mode too, and the last one cleans up`() {
+        val receivers = { shadowOf(rule.activity.application).registeredReceivers.count { it.intentFilter.hasAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) } }
+        val before = receivers()
+        shadowOf(rule.activity.getSystemService(PowerManager::class.java)).setIsPowerSaveMode(true)
+        var count by mutableStateOf(1)
+        val governors = mutableSetOf<LavaQualityGovernor>()
+        rule.setContent { repeat(count) { governors += rememberLavaQualityGovernor(isActive = true) } }
+        rule.waitForIdle()
+        count = 5
+        rule.runOnIdle {
+            assertEquals(5, governors.size)
+            assertTrue(governors.all { it.level == LavaQuality.LOW })
+            assertEquals(before + 1, receivers())
+        }
+        count = 0
+        rule.runOnIdle { assertEquals(before, receivers()) }
+    }
+
+    @Test
     fun `rendering at half size fills the same space`() {
         rule.setContent {
             Box(Modifier.size(101.dp)) {

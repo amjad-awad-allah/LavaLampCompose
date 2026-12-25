@@ -97,7 +97,8 @@ object LavaCardDefaults {
  *
  * @param shape Outline that the card is clipped to.
  * @param colors See [LavaCardDefaults.colors] for legible colors from a palette.
- * @param quality Balance between looks and battery, at no more than 30 frames per second.
+ * @param quality Balance between looks and battery, at no more than 30 frames per second. [LavaQuality.AUTO] starts with
+ * [LavaQuality.MEDIUM] here.
  * @param reducedMotion Shows the liquid as a still picture, for users who are sensitive to motion. The same happens if
  * animations are turned off in the system settings.
  * @param content Shown in a column on top of the liquid. Receives the color to draw text and icons in.
@@ -121,7 +122,12 @@ fun LavaCard(
 @Composable
 private fun CardLiquid(colors: List<Color>, quality: LavaQuality, isMoving: Boolean, modifier: Modifier) {
     val governor = rememberLavaQualityGovernor(isActive = quality == LavaQuality.AUTO)
-    val level = if (quality == LavaQuality.AUTO) governor.level else quality
+    val level = when {
+        quality != LavaQuality.AUTO -> quality
+        // Full resolution is hardly visible on liquid this calm, but adds up in a list of cards
+        governor.level == LavaQuality.HIGH -> LavaQuality.MEDIUM
+        else -> governor.level
+    }
     var isOnScreen by remember { mutableStateOf(false) }
     val seconds = rememberCardClock(isRunning = isMoving && isOnScreen, level, governor)
 
@@ -163,7 +169,7 @@ private fun rememberCardClock(isRunning: Boolean, level: LavaQuality, governor: 
     LaunchedEffect(isRunning, lifecycleOwner) {
         if (!isRunning || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            runFrameLoop({ fps }, governor) { elapsedSeconds -> seconds.floatValue += elapsedSeconds }
+            runFrameLoop({ fps }, governor, isShared = true) { elapsedSeconds -> seconds.floatValue += elapsedSeconds }
         }
     }
     return seconds

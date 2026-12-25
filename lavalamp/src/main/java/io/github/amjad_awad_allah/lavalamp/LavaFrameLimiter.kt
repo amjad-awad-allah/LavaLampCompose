@@ -14,6 +14,7 @@ internal class LavaFrameLimiter {
     private var lastFrameNanos = 0L
     private var budgetNanos = 0L
     private var sinceLastStepNanos = 0L
+    private var lastSlot = 0L
 
     /** Time left until the next step is due. Only meaningful after [onFrame] returned [SKIP]. */
     var remainingNanos = 0L
@@ -47,6 +48,23 @@ internal class LavaFrameLimiter {
         return deltaSeconds
     }
 
+    /**
+     * Like [onFrame], but steps at points in time that are the same for everyone with this frame rate. Several small
+     * pictures then change on the same display frames, and the screen can rest in between.
+     */
+    fun onSharedFrame(frameTimeNanos: Long, targetFps: Int): Float {
+        val intervalNanos = 1_000_000_000L / targetFps.coerceAtLeast(1)
+        val slot = (frameTimeNanos + TOLERANCE_NANOS) / intervalNanos
+        val previousFrameNanos = lastFrameNanos
+        val isDue = previousFrameNanos != 0L && slot != lastSlot
+        remainingNanos = if (isDue) 0L else (slot + 1) * intervalNanos - frameTimeNanos
+        if (previousFrameNanos == 0L || isDue) {
+            lastFrameNanos = frameTimeNanos // Of the last step, unlike in onFrame
+            lastSlot = slot
+        }
+        return if (isDue) (frameTimeNanos - previousFrameNanos) / 1_000_000_000f else SKIP
+    }
+
     companion object {
         const val SKIP = -1f
         private const val TOLERANCE_NANOS = 1_000_000L
@@ -57,14 +75,25 @@ internal class LavaFrameLimiter {
  * Calls [onStep] with the seconds since the last call, on display frames and at most [targetFps] times per second,
  * until it is cancelled. After a stall the time is cut short, so that nothing jumps. Tells [governor] when the frames
  * came.
+ *
+ * @param isShared Steps on the same frames as all other shared loops, for components that appear in numbers.
  */
-internal suspend fun runFrameLoop(targetFps: () -> Int, governor: LavaQualityGovernor, onStep: (Float) -> Unit): Nothing {
+internal suspend fun runFrameLoop(
+    targetFps: () -> Int,
+    governor: LavaQualityGovernor,
+    isShared: Boolean = false,
+    onStep: (Float) -> Unit
+): Nothing {
     val frameLimiter = LavaFrameLimiter()
     governor.onGap()
     while (true) {
         val frameTimeNanos = withFrameNanos { it }
         governor.onFrame(frameTimeNanos)
-        val elapsedSeconds = frameLimiter.onFrame(frameTimeNanos, targetFps())
+        val elapsedSeconds = if (isShared) {
+            frameLimiter.onSharedFrame(frameTimeNanos, targetFps())
+        } else {
+            frameLimiter.onFrame(frameTimeNanos, targetFps())
+        }
         if (elapsedSeconds != LavaFrameLimiter.SKIP) {
             onStep(elapsedSeconds.coerceAtMost(0.066f))
             continue

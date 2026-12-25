@@ -143,6 +143,7 @@ LavaCard(Modifier.fillMaxWidth()) { contentColor ->
 
 - Slow liquid behind any content, clipped to `shape`. It does not react to touch or tilt.
 - It stops while the card is scrolled off the screen or the app is in the background.
+- At most 30 frames per second, on the same frames for all cards, and at `LavaQuality.MEDIUM` by default.
 - `LavaCardDefaults.colors(palette)` keeps text readable, like that of the button.
 - `reducedMotion = true` shows a still picture, and so does "Remove animations" in the system settings.
 

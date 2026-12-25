@@ -66,6 +66,16 @@ internal object LavaMetaballEffect {
      * its inputs, so a change of [melt] or [shaderConfig] needs a new one. Must be called on the main thread.
      */
     fun create(melt: LavaMelt, shaderConfig: LavaShaderConfig): RenderEffect? {
+        val key = melt to shaderConfig
+        return recent[key] ?: build(melt, shaderConfig)?.also { recent[key] = it }
+    }
+
+    /** Effects never change, so cards of the same size in a list can share one. */
+    private val recent = object : LinkedHashMap<Pair<LavaMelt, LavaShaderConfig>, RenderEffect>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Pair<LavaMelt, LavaShaderConfig>, RenderEffect>) = size > 12
+    }
+
+    private fun build(melt: LavaMelt, shaderConfig: LavaShaderConfig): RenderEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         if (isEmulator() && !allowOnEmulator) return null
 

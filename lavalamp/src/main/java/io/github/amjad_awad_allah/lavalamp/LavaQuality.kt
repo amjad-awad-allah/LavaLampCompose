@@ -137,35 +137,64 @@ internal class LavaQualityGovernor {
     }
 }
 
+/**
+ * Tells all governors about battery saver mode and heat. They share one registration with the system, which takes too
+ * long to repeat for every card that scrolls into a list. Main thread only.
+ */
+internal object LavaDeviceStatus {
+    private val governors = mutableListOf<LavaQualityGovernor>()
+    private var isPowerSaving = false
+    private var thermalStatus = 0
+    private var unregister: () -> Unit = {}
+
+    fun add(governor: LavaQualityGovernor, context: Context) {
+        if (governors.isEmpty()) unregister = register(context.applicationContext)
+        governors += governor
+        governor.isPowerSaving = isPowerSaving
+        governor.thermalStatus = thermalStatus
+    }
+
+    fun remove(governor: LavaQualityGovernor) {
+        governors -= governor
+        if (governors.isEmpty()) unregister()
+    }
+
+    private fun register(context: Context): () -> Unit {
+        // Not available in previews
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return {}
+
+        fun readPowerSaving() {
+            isPowerSaving = power.isPowerSaveMode
+            governors.forEach { it.isPowerSaving = isPowerSaving }
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = readPowerSaving()
+        }
+        context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        readPowerSaving()
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return { context.unregisterReceiver(receiver) }
+        // Reports the current status right away, and is called on the main thread
+        val listener = PowerManager.OnThermalStatusChangedListener { status ->
+            thermalStatus = status
+            governors.forEach { it.thermalStatus = status }
+        }
+        power.addThermalStatusListener(listener)
+        return {
+            context.unregisterReceiver(receiver)
+            power.removeThermalStatusListener(listener)
+        }
+    }
+}
+
 /** A governor that knows about battery saver mode and heat for as long as it is part of the composition. */
 @Composable
 internal fun rememberLavaQualityGovernor(isActive: Boolean): LavaQualityGovernor {
-    val context = LocalContext.current.applicationContext
+    val context = LocalContext.current
     val governor = remember { LavaQualityGovernor() }
-    DisposableEffect(isActive, context) {
-        // Not available in previews
-        val power = if (isActive) context.getSystemService(Context.POWER_SERVICE) as? PowerManager else null
-        if (power == null) return@DisposableEffect onDispose {}
-
-        governor.isPowerSaving = power.isPowerSaveMode
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                governor.isPowerSaving = power.isPowerSaveMode
-            }
-        }
-        context.registerReceiver(receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
-        val stopThermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // Reports the current status right away. Called on the main thread.
-            val listener = PowerManager.OnThermalStatusChangedListener { governor.thermalStatus = it }
-            power.addThermalStatusListener(listener)
-            ({ power.removeThermalStatusListener(listener) })
-        } else {
-            ({})
-        }
-        onDispose {
-            context.unregisterReceiver(receiver)
-            stopThermal()
-        }
+    DisposableEffect(isActive) {
+        if (isActive) LavaDeviceStatus.add(governor, context)
+        onDispose { if (isActive) LavaDeviceStatus.remove(governor) }
     }
     return governor
 }

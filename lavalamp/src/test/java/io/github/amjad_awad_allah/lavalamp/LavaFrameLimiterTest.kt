@@ -49,6 +49,23 @@ class LavaFrameLimiterTest {
     }
 
     @Test
+    fun sharedLoopsStepOnTheSameFrames() {
+        for (hz in listOf(60.0, 90.0, 120.0, 144.0)) {
+            val limiters = List(3) { LavaFrameLimiter() }
+            val steps = List(3) { mutableListOf<Int>() }
+            for (frame in 1..(hz * 10).toInt()) {
+                limiters.forEachIndexed { i, limiter ->
+                    // They start at different times
+                    if (frame > i * 3 && limiter.onSharedFrame((frame * 1e9 / hz).toLong(), 30) != LavaFrameLimiter.SKIP) steps[i] += frame
+                }
+            }
+            assertEquals("display=$hz", 30.0, steps[0].size / 10.0, 0.2)
+            assertEquals(steps[0].takeLast(250), steps[1].takeLast(250))
+            assertEquals(steps[0].takeLast(250), steps[2].takeLast(250))
+        }
+    }
+
+    @Test
     fun aStallIsNotFollowedByABurst() {
         val limiter = LavaFrameLimiter()
         val frame = 8_333_333L
