@@ -112,7 +112,7 @@ To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors).
 - 👆 **Tactile Touch Interaction**: Drag, stretch, fling, and split metaballs with viscous neck pinching and spring recoil.
 - 📱 **Accelerometer Tilt & Shake**: Dynamic sloshing responding to device orientation and shake emulsification.
 - 🚧 **UI Obstacle Deflection**: Fluid deflects organically around specified `Rect` bounding boxes (e.g., buttons, cards).
-- 🖼️ **Liquid Image Warp**: Slices an `ImageBitmap` into dynamic fluid grid nodes that deform under touch or tilt and snap back via spring-mass restoration.
+- 🖼️ **Liquid Image Warp**: Bends any `ImageBitmap` like jelly under touch, tilt, and shaking, always in one piece, and lets it swing back into shape.
 - 🎙️ **Audio-Reactive Modulation**: Modulates blob scale, buoyancy, and visual dynamics using normalized frequency bands.
 - ✨ **Ambient Micro-Particles**: Floating glowing dust layer that drifts with convection, gravity, and fluid drag.
 - ♿ **Reduced Motion Support**: Dampens fluid speed, disables rapid scale breathing, and suppresses shake splitting for users with motion sensitivity.
@@ -316,8 +316,8 @@ LavaLamp(
 | | `pulseSpeed` | `0f` | Rhythmic pulse in radians per simulated second (`0f` to disable, `>= 0f`). |
 | | `forces` | `LavaPhysicsConfig()` | Damping, repulsion, and the influence of touch and shaking. |
 | `LavaFluidImage` | `bitmap` | | The image to show. |
-| | `restorationStrength` | `0.05f` | Stiffness of the springs that pull the slices back (`>= 0f`). |
-| | `tiltDeformation` | `true` | Whether tilting the device moves the slices. |
+| | `restorationStrength` | `0.05f` | Stiffness of the springs that pull the image back into shape (`>= 0f`). `0f` leaves it the way it was bent. |
+| | `tiltDeformation` | `true` | Whether tilting and shaking the device bend the image. |
 | `LavaAudio` | `bands` | | Loudness of the frequency bands in `[0..1]`, for example bass, mids, and highs. |
 | | `influence` | `1f` | Strength of the reaction: size and glow up to `1f`, speed beyond that (`>= 0f`). |
 | `LavaParticles` | `count` | `80` | Number of particles (`>= 0`). |
@@ -371,7 +371,7 @@ LavaLamp(
 
 When `sensorReactive = true`:
 - **Tilt**: The accelerometer biases horizontal fluid drift according to device angle. Vertically it follows changes in pitch relative to how the device is held: raising the device lets the liquid flow down, laying it back pushes it up. Once the device is held still for a few seconds, `gravityMode` decides again.
-- **Shake**: Detecting acceleration jerks above `13.5 m/s²` triggers fluid emulsification, splitting larger blobs into smaller droplets and scattering them with opposite velocities.
+- **Shake**: Detecting acceleration jerks above `13.5 m/s²` triggers fluid emulsification, splitting larger blobs into smaller droplets and scattering them with opposite velocities. After a moment, the parts of each blob find each other and melt together again, so that every shake has something to split.
 
 ```kotlin
 LavaLamp(
@@ -409,18 +409,19 @@ Box(modifier = Modifier.fillMaxSize()) {
 
 ### Liquid Image Warp
 
-Any `ImageBitmap` can be transformed into a dynamic fluid grid. Touch gestures and tilt deform the image slices, while spring-mass physics pull each node back to its original layout coordinates:
+Any `ImageBitmap` can take the place of the blobs. It bends like jelly under a finger, sags when the device is tilted, wobbles when it is shaken, and swings back into shape:
 
 ```kotlin
 @Composable
 fun FluidImageDisplay(imageBitmap: ImageBitmap) {
     LavaLamp(
         modifier = Modifier.fillMaxSize(),
-        blobCount = 36, // Slices the bitmap into a 6x6 fluid grid
-        image = LavaFluidImage(imageBitmap, restorationStrength = 0.05f) // Spring stiffness
+        image = LavaFluidImage(imageBitmap, restorationStrength = 0.05f) // Higher values swing back faster
     )
 }
 ```
+
+The image stays in one piece however far it is dragged. `blobCount`, `blobScale`, and `obstacles` have no effect on it.
 
 ---
 
@@ -640,6 +641,8 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 - **Grouped parameters**: `LavaLamp` takes `appearance`, `physics`, `image`, `audio`, `particles`, and `colorMixing` instead of 16 separate parameters. The parameters of 2.x are deprecated and will be removed in 4.0.
 - **Same look on every screen**: Blob sizes, speeds, and melting follow the screen density. Before, they were fixed in pixels, so blobs looked larger on screens with a low density and smaller on those with a high one.
 - **Smaller public API**: `LavaBlob` and `LavaParticle` are internal now. Nothing accepted or returned them.
+- **Liquid image**: `LavaFluidImage` bends the image as one smooth surface instead of moving rectangular slices, which tore it apart. `blobCount` has no effect on it anymore, and a `restorationStrength` of 0 leaves the image the way it was bent.
+- **Shaking**: The parts of a blob that was split by a shake melt together again after a moment, so every shake is visible and not only the first.
 
 ### [v2.8.0] - Unreleased
 

@@ -64,14 +64,6 @@ internal class LavaBlob(
     var connectedBlobId: Int = -1, // ID of elastically bound blob, -1 if none
     var isAttachedToFinger: Boolean = false, // If dragged directly by the finger
     var snapRecoilTime: Float = -1f, // Time counter for post-split surface tension springy recoil
-    
-    // Grid/Slice attributes for Fluid Image support
-    var originalX: Float = -1f,
-    var originalY: Float = -1f,
-    var srcX: Float = 0f,
-    var srcY: Float = 0f,
-    var srcW: Float = 0f,
-    var srcH: Float = 0f,
 
     // Caching fields for performance
     var cachedBrush: Brush? = null,
@@ -80,8 +72,11 @@ internal class LavaBlob(
     /** True for the droplet end of a parent/daughter connection. See [LavaTether]. */
     var isDaughter: Boolean = false
 
-    /** Radius to return to once the blob stops representing an image slice, or -1 if it does not. */
-    var radiusBeforeImage: Float = -1f
+    /** Shared by all parts of a blob that was split by a shake, until they have melted together again. */
+    var splitGroup: LavaSplitGroup? = null
+
+    /** Radius that the blob is growing to, or -1 if it is not. */
+    var growTo: Float = -1f
 
     /** Share of the full buoyancy that drives this blob, so that they do not all move as one. */
     val lift: Float = Random.nextFloat() * 0.8f + 0.5f
@@ -92,6 +87,12 @@ internal class LavaBlob(
     /** Start and end of a running color fade. See [LavaSimulation.recolorBlobs]. */
     var fadeFrom: Color = color
     var fadeTo: Color? = null
+}
+
+/** @param radius of the blob before it was split. */
+internal class LavaSplitGroup(val radius: Float) {
+    /** Real time since the last shake. */
+    var secondsApart: Float = 0f
 }
 
 /**

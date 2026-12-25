@@ -5,16 +5,16 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Draws the state of a [LavaSimulation]. Reads its clock, so the draw phase repeats on every simulation step. */
@@ -31,7 +31,10 @@ internal object LavaRenderer {
     ) {
         val time = simulation.time
         @Suppress("UNUSED_VARIABLE") val redrawTick = simulation.revision
-        val fluidImage = config.fluidImage
+        config.fluidImage?.let { image ->
+            drawWarpedImage(image, simulation.imageWarp)
+            return
+        }
 
         simulation.blobs.forEachIndexed { index, blob ->
             if (blob.x == -1f) return@forEachIndexed // Not placed yet
@@ -42,11 +45,6 @@ internal object LavaRenderer {
             } else {
                 0f
             }
-            if (fluidImage != null && blob.originalX != -1f) {
-                drawImageSlice(blob, fluidImage, chamber, config.containerMode)
-                return@forEachIndexed
-            }
-
             val radius = visibleRadius(blob, simulation, config, time, pulseSpeed, band)
             if (!images.isNullOrEmpty()) {
                 drawImage(
@@ -136,29 +134,22 @@ internal object LavaRenderer {
         )
     }
 
-    private fun DrawScope.drawImageSlice(
-        blob: LavaBlob,
-        image: ImageBitmap,
-        chamber: LavaChamber,
-        containerMode: LavaContainerMode
-    ) {
-        val target = chamber.imageSize(image, containerMode)
-        // Slightly oversized so that neighbouring slices leave no seams
-        val overlap = 1.01f
-        val cellWidth = blob.srcW / image.width * target.width * overlap
-        val cellHeight = blob.srcH / image.height * target.height * overlap
-        val srcLeft = blob.srcX.roundToInt().coerceIn(0, image.width - 1)
-        val srcTop = blob.srcY.roundToInt().coerceIn(0, image.height - 1)
-        val srcRight = (blob.srcX + blob.srcW).roundToInt().coerceIn(srcLeft + 1, image.width)
-        val srcBottom = (blob.srcY + blob.srcH).roundToInt().coerceIn(srcTop + 1, image.height)
-        drawImage(
-            image = image,
-            srcOffset = IntOffset(srcLeft, srcTop),
-            srcSize = IntSize(srcRight - srcLeft, srcBottom - srcTop),
-            dstOffset = IntOffset((blob.x - cellWidth / 2f).roundToInt(), (blob.y - cellHeight / 2f).roundToInt()),
-            dstSize = IntSize(ceil(cellWidth).toInt(), ceil(cellHeight).toInt())
-        )
+    private fun DrawScope.drawWarpedImage(image: ImageBitmap, warp: LavaImageWarp) {
+        if (warp.bounds.isEmpty) return // Not measured yet
+        val canvas = drawContext.canvas.nativeCanvas
+        if (warp.isAtRest) {
+            val place = with(warp.bounds) { android.graphics.RectF(left, top, right, bottom) }
+            canvas.drawBitmap(image.asAndroidBitmap(), null, place, imagePaint)
+        } else {
+            if (meshPlaces.size != warp.placesSize) meshPlaces = FloatArray(warp.placesSize)
+            warp.copyPlacesTo(meshPlaces)
+            canvas.drawBitmapMesh(image.asAndroidBitmap(), warp.columns, warp.rows, meshPlaces, 0, null, 0, imagePaint)
+        }
     }
+
+    // Drawing is on the main thread only, and copies both
+    private val imagePaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private var meshPlaces = FloatArray(0)
 
     private fun DrawScope.drawGradientBlob(blob: LavaBlob, radius: Float, color: Color, blendMode: BlendMode) {
         // The brush is only rebuilt once the color has visibly changed

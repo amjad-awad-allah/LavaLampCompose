@@ -156,7 +156,7 @@ fun LavaLamp(
             null
         }
     }
-    // Without the effect there is little to save, and image slices would only lose detail
+    // Without the effect there is little to save, and an image would only lose detail
     val renderScale = if (metaballEffect == null) 1f else level.renderScale
 
     // The presets are tuned to glow where blobs overlap. Theme colors have to stay recognizable instead, and would

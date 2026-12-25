@@ -61,6 +61,9 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     val blobs = mutableStateListOf<LavaBlob>()
     val particles = mutableStateListOf<LavaParticle>()
 
+    /** Shown in place of the blobs while there is a fluid image. */
+    val imageWarp = LavaImageWarp()
+
     val touch = LavaTouchHolder()
     val sensors = LavaSensorHolder()
 
@@ -75,7 +78,6 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     /** Set to a new one whenever the size or density of the container changes. */
     var chamber = LavaChamber(0f, 0f)
 
-    private var imageGrid = LavaImageGrid(0)
     private var previousTouch: Offset? = null
     private var dropletReleasedInGesture = false // At most one droplet is pinched off per touch gesture
 
@@ -93,7 +95,6 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     private var stepForceWeight = 0f
     private var stepImpulseWeight = 0f
     private var touchVelocity = Offset.Zero
-    private var isRestoringImage = false
     private var scaleOscillation = 0f
 
     /** Replaces all blobs. They get a position in the first step that knows the container size. */
@@ -108,7 +109,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     /** Starts over with the number of blobs from the last [populateBlobs] and the current colors. */
     fun restart() = populateBlobs(initialCount, colors)
 
-    /** Adds a blob at the given place in pixels, unless there are too many or the blobs are slices of an image. */
+    /** Adds a blob at the given place in pixels, unless there are too many or an image is shown instead of them. */
     fun addBlob(at: Offset, color: Color?) {
         if (blobs.size >= LavaLampState.MAX_BLOBS || config.fluidImage != null) return
         val index = blobs.size
@@ -177,17 +178,36 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         val currentTouch = readTouch(realDelta)
         if (chamber.width <= 0f || chamber.height <= 0f) return // Not measured yet
 
-        // While an image is being restored, its slices are only moved by input forces and their spring.
-        // Blob-to-blob forces, buoyancy, and container bounds would keep it from ever settling.
-        isRestoringImage = config.fluidImage != null && config.imageRestorationStrength > 0f
         scaleOscillation = if (config.reducedMotion) 0f else 0.12f
 
-        assignImageSlices()
-        applyShake()
-        applyTouch(currentTouch)
-        applyBlobInteractions()
-        moveBlobs(currentTouch)
+        val image = config.fluidImage
+        if (image != null) {
+            moveImage(image, realDelta, currentTouch)
+        } else {
+            applyShake()
+            regroupSplitBlobs(realDelta)
+            applyTouch(currentTouch)
+            applyBlobInteractions()
+            moveBlobs(currentTouch)
+        }
         moveParticles()
+    }
+
+    private fun moveImage(image: ImageBitmap, realDelta: Float, currentTouch: Offset?) {
+        imageWarp.resize(chamber.imageBounds(image, config.containerMode))
+        if (sensors.shakeTriggered) {
+            sensors.shakeTriggered = false
+            if (!config.reducedMotion) imageWarp.shake(config.physics.shakeInfluence)
+        }
+        val canTilt = config.tiltDeformation && !config.reducedMotion
+        imageWarp.step(
+            seconds = realDelta * config.speed,
+            touch = currentTouch.takeIf { config.interactive },
+            touchInfluence = config.physics.touchInfluence,
+            strength = config.imageRestorationStrength,
+            tilt = if (canTilt) Offset(sensors.tiltX, sensors.tiltY) * IMAGE_TILT_FORCE else Offset.Zero,
+            isCalm = config.reducedMotion
+        )
     }
 
     private fun fadeBlobColors(realDelta: Float) {
@@ -227,206 +247,163 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
 
     /** Scale of all blobs, including what the size of the container asks for. */
     val blobScale: Float
-        get() = if (config.fluidImage == null) config.blobScale * chamber.blobFactor else config.blobScale
+        get() = config.blobScale * chamber.blobFactor
 
     /** Radius including the slow breathing. */
     private fun breathingRadius(blob: LavaBlob): Float =
         blob.baseRadius * blobScale * (1f + scaleOscillation * sin(time * blob.scaleSpeed + blob.scalePhase))
 
-    /** Maps every blob to its slice of the fluid image, or back to a regular blob once the image is gone. */
-    private fun assignImageSlices() {
-        val img = config.fluidImage
-        if (img != null) {
-            if (imageGrid.count != blobs.size) imageGrid = LavaImageGrid(blobs.size)
-            val grid = imageGrid
+    /** Shaking emulsifies the liquid: large blobs split in two, small ones are thrown around. */
+    private fun applyShake() {
+        if (!sensors.shakeTriggered) return
+        sensors.shakeTriggered = false
+        if (config.reducedMotion) return
 
-            val (imgTargetWidth, imgTargetHeight) = chamber.imageSize(img, config.containerMode)
-
-            val imgTargetLeft = chamber.centerX - imgTargetWidth / 2f
-            val imgTargetTop = if (config.containerMode == LavaContainerMode.GLASS_BOTTLE) chamber.glassTop + chamber.lampHeight * 0.15f else chamber.centerY - imgTargetHeight / 2f
-
-            val cellH = imgTargetHeight / grid.rows
-            val srcCellH = img.height.toFloat() / grid.rows
-
-            for (i in 0 until blobs.size) {
-                val b = blobs[i]
-                val row = grid.rowOf(i)
-                val col = grid.columnOf(i)
-                val cols = grid.columnsIn(row)
-                val cellW = imgTargetWidth / cols
-                val srcCellW = img.width.toFloat() / cols
-
-                b.originalX = imgTargetLeft + (col + 0.5f) * cellW
-                b.originalY = imgTargetTop + (row + 0.5f) * cellH
-
-                b.srcX = col * srcCellW
-                b.srcY = row * srcCellH
-                b.srcW = srcCellW
-                b.srcH = srcCellH
-
-                if (b.radiusBeforeImage == -1f) b.radiusBeforeImage = b.baseRadius
-                b.baseRadius = (cellW + cellH) / 2f * 0.95f
-
-                if (b.x == -1f) {
-                    b.x = b.originalX
-                    b.y = b.originalY
+        val influence = config.physics.shakeInfluence
+        val halves = mutableListOf<LavaBlob>()
+        for (i in 0 until blobs.size) {
+            val blob = blobs[i]
+            if (blob.x == -1f) continue
+            blob.splitGroup?.secondsApart = 0f
+            if (blob.baseRadius > LavaTether.MIN_SPLITTABLE_RADIUS) {
+                val group = blob.splitGroup ?: LavaSplitGroup(blob.baseRadius)
+                // Thrown to the left and to the right
+                for (side in intArrayOf(-1, 1)) {
+                    halves += LavaBlob(
+                        color = blob.color,
+                        baseRadius = blob.baseRadius * SPLIT_RATIO,
+                        x = blob.x,
+                        y = blob.y,
+                        vx = side * (180f + Random.nextFloat() * 120f) * influence,
+                        vy = blob.vy + (Random.nextFloat() - 0.5f) * 120f * influence,
+                        imageIndex = blob.imageIndex
+                    ).also { it.splitGroup = group }
                 }
+            } else {
+                blob.vx += (Random.nextFloat() - 0.5f) * 450f * influence
+                blob.vy += (Random.nextFloat() - 0.5f) * 450f * influence
             }
-        } else {
-            // The image was removed: turn its slices back into regular blobs
-            for (i in 0 until blobs.size) {
-                val b = blobs[i]
-                if (b.radiusBeforeImage != -1f) {
-                    b.baseRadius = b.radiusBeforeImage
-                    b.radiusBeforeImage = -1f
-                    b.originalX = -1f
-                    b.originalY = -1f
-                }
-            }
+        }
+        if (halves.isNotEmpty()) {
+            blobs.removeAll { it.x != -1f && it.baseRadius > LavaTether.MIN_SPLITTABLE_RADIUS }
+            blobs.addAll(halves)
         }
     }
 
-    /** Shaking emulsifies the liquid: large blobs split in two, small ones are thrown around. */
-    private fun applyShake() {
-        if (sensors.shakeTriggered && !config.reducedMotion) {
-            sensors.shakeTriggered = false // Reset trigger instantly
-
-            if (config.fluidImage == null) {
-                val newBlobs = mutableListOf<LavaBlob>()
-                val blobsToRemove = mutableListOf<LavaBlob>()
-
-                // Iterate through current blobs index-by-index to populate split lists
-                val blobsCount = blobs.size
-                for (i in 0 until blobsCount) {
-                    val blob = blobs[i]
-                    if (blob.x != -1f) {
-                        if (blob.baseRadius > LavaTether.MIN_SPLITTABLE_RADIUS) { // Only split larger blobs to prevent infinite division
-                            blobsToRemove.add(blob)
-
-                            // Split into two smaller blobs with proportional liquid area/volume
-                            val newRadius = blob.baseRadius * 0.68f
-
-                            // Explode left and right with high opposite speeds
-                            newBlobs.add(
-                                LavaBlob(
-                                    color = blob.color,
-                                    baseRadius = newRadius,
-                                    x = blob.x,
-                                    y = blob.y,
-                                    vx = (-180f - Random.nextFloat() * 120f) * config.physics.shakeInfluence,
-                                    vy = blob.vy + ((Random.nextFloat() - 0.5f) * 120f) * config.physics.shakeInfluence,
-                                    imageIndex = blob.imageIndex
-                                )
-                            )
-                            newBlobs.add(
-                                LavaBlob(
-                                    color = blob.color,
-                                    baseRadius = newRadius,
-                                    x = blob.x,
-                                    y = blob.y,
-                                    vx = (180f + Random.nextFloat() * 120f) * config.physics.shakeInfluence,
-                                    vy = blob.vy + ((Random.nextFloat() - 0.5f) * 120f) * config.physics.shakeInfluence,
-                                    imageIndex = blob.imageIndex
-                                )
-                            )
-                        } else {
-                            // Shake up small blobs with random sloshing velocities!
-                            blob.vx += ((Random.nextFloat() - 0.5f) * 450f) * config.physics.shakeInfluence
-                            blob.vy += ((Random.nextFloat() - 0.5f) * 450f) * config.physics.shakeInfluence
-                        }
-                    }
-                }
-
-                if (blobsToRemove.isNotEmpty()) {
-                    blobs.removeAll(blobsToRemove)
-                    blobs.addAll(newBlobs)
-                }
-            } else {
-                // Shake sloshes image grid nodes vigorously without splitting them
-                val blobsCount = blobs.size
-                for (i in 0 until blobsCount) {
-                    val blob = blobs[i]
-                    blob.vx += ((Random.nextFloat() - 0.5f) * 350f) * config.physics.shakeInfluence
-                    blob.vy += ((Random.nextFloat() - 0.5f) * 350f) * config.physics.shakeInfluence
+    /**
+     * Lets the parts of a blob that was split by a shake find each other again after a while and melt together, so
+     * that the next shake has something to split.
+     */
+    private fun regroupSplitBlobs(realDelta: Float) {
+        for (i in 0 until blobs.size) {
+            val blob = blobs[i]
+            if (blob.growTo != -1f) {
+                blob.baseRadius += (blob.growTo - blob.baseRadius) * (1f - LavaPhysicsMath.scaleDamping(0.9f, stepScale))
+                if (blob.growTo - blob.baseRadius < 0.5f) {
+                    blob.baseRadius = blob.growTo
+                    blob.growTo = -1f
                 }
             }
-        } else if (sensors.shakeTriggered) {
-            sensors.shakeTriggered = false // Reset trigger even if reducedMotion is active
         }
+
+        var i = 0
+        while (i < blobs.size) {
+            val blob = blobs[i]
+            val group = blob.splitGroup
+            val other = if (group == null) null else nearestOfGroup(blob, group)
+            if (group != null && other == null) blob.splitGroup = null // Complete again
+            // Counted once for each group, by its first blob
+            if (group != null && blobs.first { it.splitGroup === group || it === blob } === blob) group.secondsApart += realDelta
+            if (group == null || other == null || group.secondsApart < SPLIT_SECONDS || blob.connectedBlobId != -1) {
+                i++
+                continue
+            }
+
+            val dx = other.x - blob.x
+            val dy = other.y - blob.y
+            val dist = hypot(dx, dy)
+            if (dist < maxOf(blob.baseRadius, other.baseRadius) * MERGE_DISTANCE) {
+                merge(blob, other, group)
+                if (blobs.indexOf(other) < i) i-- // What follows has moved up
+                blobs.remove(other)
+            } else {
+                // Swims towards the other part, slowing down when it arrives
+                val pace = (dist * 2.5f).coerceAtMost(REGROUP_SPEED) / dist
+                val turn = 1f - LavaPhysicsMath.scaleDamping(0.9f, stepScale)
+                blob.vx += (dx * pace - blob.vx) * turn
+                blob.vy += (dy * pace - blob.vy) * turn
+            }
+            i++
+        }
+    }
+
+    private fun nearestOfGroup(blob: LavaBlob, group: LavaSplitGroup): LavaBlob? {
+        var nearest: LavaBlob? = null
+        var least = Float.MAX_VALUE
+        for (i in 0 until blobs.size) {
+            val other = blobs[i]
+            if (other === blob || other.splitGroup !== group || other.connectedBlobId != -1) continue
+            val dist = hypot(other.x - blob.x, other.y - blob.y)
+            if (dist < least) {
+                least = dist
+                nearest = other
+            }
+        }
+        return nearest
+    }
+
+    /** Makes [blob] as large as before the split, or as much of it as both parts hold. [other] can go afterwards. */
+    private fun merge(blob: LavaBlob, other: LavaBlob, group: LavaSplitGroup) {
+        val radius = maxOf(blob.baseRadius, blob.growTo)
+        val otherRadius = maxOf(other.baseRadius, other.growTo)
+        val area = (radius * radius + otherRadius * otherRadius) / (2f * SPLIT_RATIO * SPLIT_RATIO)
+        val share = otherRadius * otherRadius / (radius * radius + otherRadius * otherRadius)
+        blob.x += (other.x - blob.x) * share
+        blob.y += (other.y - blob.y) * share
+        blob.vx += (other.vx - blob.vx) * share
+        blob.vy += (other.vy - blob.vy) * share
+        blob.growTo = sqrt(area).coerceAtMost(group.radius)
+        blob.baseRadius = maxOf(blob.baseRadius, other.baseRadius)
     }
 
     /** Viscous necking, pinch-off, and re-merging of the liquid under the finger. */
     private fun applyTouch(currentTouch: Offset?) {
         if (config.interactive) {
             if (currentTouch != null) {
-                if (config.fluidImage != null) {
-                    // In fluid image mode: directly attach the closest node to the finger
-                    var hasAttachedFinger = false
-                    val blobsCount = blobs.size
+                // Standard lava lamp: elastic daughter blob spawning
+                var hasAttachedFinger = false
+                val blobsCount = blobs.size
+                for (i in 0 until blobsCount) {
+                    if (blobs[i].isAttachedToFinger) {
+                        hasAttachedFinger = true
+                        break
+                    }
+                }
+                if (!hasAttachedFinger && !dropletReleasedInGesture) {
                     for (i in 0 until blobsCount) {
-                        if (blobs[i].isAttachedToFinger) {
-                            hasAttachedFinger = true
-                            break
-                        }
-                    }
-                    if (!hasAttachedFinger) {
-                        var closestBlob: LavaBlob? = null
-                        var minDist = Float.MAX_VALUE
-                        for (i in 0 until blobsCount) {
-                            val b = blobs[i]
-                            if (b.x != -1f) {
-                                val dx = currentTouch.x - b.x
-                                val dy = currentTouch.y - b.y
-                                val dist = hypot(dx, dy)
-                                if (dist < minDist) {
-                                    minDist = dist
-                                    closestBlob = b
-                                }
-                            }
-                        }
-                        closestBlob?.let { b ->
-                            if (minDist < b.baseRadius * 2.5f) {
-                                b.isAttachedToFinger = true
-                            }
-                        }
-                    }
-                } else {
-                    // Standard lava lamp: elastic daughter blob spawning
-                    var hasAttachedFinger = false
-                    val blobsCount = blobs.size
-                    for (i in 0 until blobsCount) {
-                        if (blobs[i].isAttachedToFinger) {
-                            hasAttachedFinger = true
-                            break
-                        }
-                    }
-                    if (!hasAttachedFinger && !dropletReleasedInGesture) {
-                        for (i in 0 until blobsCount) {
-                            val parent = blobs[i]
-                            if (parent.x != -1f && parent.connectedBlobId == -1 && !parent.isAttachedToFinger) {
-                                val dx = currentTouch.x - parent.x
-                                val dy = currentTouch.y - parent.y
-                                val dist = hypot(dx, dy)
-                                val stretchThreshold = parent.baseRadius * 1.4f
-                                if (dist < stretchThreshold) {
-                                    blobs.add(
-                                        LavaTether.spawnDaughter(
-                                            parent = parent,
-                                            touch = currentTouch,
-                                            touchVelocity = touchVelocity,
-                                            touchInfluence = config.physics.touchInfluence
-                                        )
+                        val parent = blobs[i]
+                        if (parent.x != -1f && parent.connectedBlobId == -1 && !parent.isAttachedToFinger) {
+                            val dx = currentTouch.x - parent.x
+                            val dy = currentTouch.y - parent.y
+                            val dist = hypot(dx, dy)
+                            val stretchThreshold = parent.baseRadius * 1.4f
+                            if (dist < stretchThreshold) {
+                                blobs.add(
+                                    LavaTether.spawnDaughter(
+                                        parent = parent,
+                                        touch = currentTouch,
+                                        touchVelocity = touchVelocity,
+                                        touchInfluence = config.physics.touchInfluence
                                     )
-                                    break // Initiate only one stretching droplet per touch frame
-                                }
+                                )
+                                break // Initiate only one stretching droplet per touch frame
                             }
                         }
                     }
                 }
 
                 // Move all attached blobs directly
-                val blobsCount = blobs.size
-                for (i in 0 until blobsCount) {
+                for (i in 0 until blobs.size) {
                     val b = blobs[i]
                     if (b.isAttachedToFinger) {
                         val lag = LavaPhysicsMath.scaleDamping(0.72f, stepScale)
@@ -444,25 +421,22 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 }
             }
 
-            // Process spring dynamics (only for standard lava lamp mode)
-            if (config.fluidImage == null) {
-                val pinchedOff = LavaTether.step(
-                    blobs = blobs,
-                    isTouching = currentTouch != null,
-                    touchVelocity = touchVelocity,
-                    touchInfluence = config.physics.touchInfluence,
-                    stepScale = stepScale
-                )
-                if (pinchedOff) dropletReleasedInGesture = true
-            }
+            // Process spring dynamics
+            val pinchedOff = LavaTether.step(
+                blobs = blobs,
+                isTouching = currentTouch != null,
+                touchVelocity = touchVelocity,
+                touchInfluence = config.physics.touchInfluence,
+                stepScale = stepScale
+            )
+            if (pinchedOff) dropletReleasedInGesture = true
         }
     }
 
     /** SPH-like interaction: repulsion keeps the volume, attraction acts as surface tension. */
     private fun applyBlobInteractions() {
         val activeCount = blobs.size
-        val interactingCount = if (isRestoringImage) 0 else activeCount
-        for (i in 0 until interactingCount) {
+        for (i in 0 until activeCount) {
             val blobI = blobs[i]
             if (blobI.x == -1f) continue
             val radiusI = breathingRadius(blobI)
@@ -470,6 +444,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
             for (j in i + 1 until activeCount) {
                 val blobJ = blobs[j]
                 if (blobJ.x == -1f) continue
+                // Parts of one blob would keep each other from melting together
+                if (blobI.splitGroup?.let { it === blobJ.splitGroup && it.secondsApart >= SPLIT_SECONDS } == true) continue
                 val radiusJ = breathingRadius(blobJ)
 
                 val dx = blobJ.x - blobI.x
@@ -567,22 +543,10 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 verticalBuoyancy += wander(blob.scalePhase + 2f, blob.scaleSpeed) * 60f
             }
 
-            // Steady forces would shift a restoring image off its rest position and open seams between slices.
-            // They still play if restoration strength is set to 0.
-            if (isRestoringImage) {
-                verticalBuoyancy = 0f
-                horizontalDrift = 0f
-            }
-
-            // B. Viscous Accelerometer Tilt. Vertical slosh is capped in relation to the buoyancy it
-            // has to overcome; image slices have no such force and may move freely.
+            // B. Viscous Accelerometer Tilt. Vertical slosh is capped in relation to the buoyancy it has to overcome.
             var tiltForceX = sensors.tiltX * 12f
-            var tiltForceY = if (config.fluidImage != null) {
-                sensors.tiltY * 4f
-            } else {
-                (sensors.tiltY * 8f).coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
-            }
-            if (config.reducedMotion || (config.fluidImage != null && !config.tiltDeformation)) {
+            var tiltForceY = (sensors.tiltY * 8f).coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
+            if (config.reducedMotion) {
                 tiltForceX = 0f
                 tiltForceY = 0f
             }
@@ -621,17 +585,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
             }
 
             // D. Apply high-viscosity fluid drag (adjustable damping and smoothing weights from physicsConfig)
-            var vxInput = horizontalDrift + tiltForceX + touchForceX + dragForceX
-            var vyInput = verticalBuoyancy + tiltForceY + touchForceY + dragForceY
-
-            // Organic Spring Restoration Force for Fluid Images
-            if (isRestoringImage && blob.originalX != -1f) {
-                val rx = blob.originalX - blob.x
-                val ry = blob.originalY - blob.y
-
-                vxInput += LavaPhysicsMath.calculateSpringRestorationForce(rx, config.imageRestorationStrength)
-                vyInput += LavaPhysicsMath.calculateSpringRestorationForce(ry, config.imageRestorationStrength)
-            }
+            val vxInput = horizontalDrift + tiltForceX + touchForceX + dragForceX
+            val vyInput = verticalBuoyancy + tiltForceY + touchForceY + dragForceY
 
             blob.vx = LavaPhysicsMath.integrateVelocity(blob.vx, vxInput, stepDamping, stepForceWeight)
             blob.vy = LavaPhysicsMath.integrateVelocity(blob.vy, vyInput, stepDamping, stepForceWeight)
@@ -652,7 +607,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
             val currentRadius = breathingRadius(blob)
 
             deflectFromObstacles(blob, currentRadius)
-            if (!isRestoringImage) keepInsideContainer(blob, currentRadius)
+            keepInsideContainer(blob, currentRadius)
         }
     }
 
@@ -754,7 +709,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     private fun moveParticles() {
         if (config.particlesEnabled && particles.isNotEmpty()) {
             val particlesCount = particles.size
-            val blobsCount = blobs.size
+            val blobsCount = if (config.fluidImage == null) blobs.size else 0
             val particleDrag = LavaPhysicsMath.scaleDamping(0.90f, stepScale)
 
             for (pIdx in 0 until particlesCount) {
@@ -841,5 +796,14 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     companion object {
         /** Real time a color change takes. */
         const val RECOLOR_SECONDS = 0.6f
+
+        /** Real time that the parts of a shaken blob stay apart before they look for each other. */
+        const val SPLIT_SECONDS = 1.6f
+
+        /** Radius of each half relative to the whole. */
+        private const val SPLIT_RATIO = 0.68f
+        private const val MERGE_DISTANCE = 0.4f
+        private const val REGROUP_SPEED = 260f
+        private const val IMAGE_TILT_FORCE = 14f
     }
 }

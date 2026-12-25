@@ -45,6 +45,8 @@ LavaLamp(
 
 - Blobs are between 19 and 30 dp in radius instead of a fixed number of pixels, and speeds follow the same scale. On a screen with 480 dpi nothing changes. On lower densities blobs get smaller than before, on higher ones larger. Adjust with `blobScale`.
 - `LavaAudio` reacts with full strength by default. The old `audioInfluence` was `0f`, which turned the reaction off.
+- `LavaFluidImage` bends the image in one piece. The slices of 2.x are gone, and with them the effect of `blobCount` on images. A restoration strength of 0 leaves the image the way it was bent, instead of letting slices float away.
+- The parts of a blob that was split by a shake melt together again after a moment.
 
 ## What was removed
 

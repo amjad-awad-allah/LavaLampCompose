@@ -227,48 +227,7 @@ class LavaPhysicsRegressionTest {
     }
 
     // ------------------------------------------------------------------------
-    // 5. Hooke-Style Restoration for Fluid Images
-    // ------------------------------------------------------------------------
-
-    @Test
-    fun testHookeSpringRestorationForcePullsTowardOriginalCoordinate() {
-        val originalX = 150f
-        val originalY = 200f
-        val currentX = 100f // Displaced left by 50f
-        val currentY = 250f // Displaced down by 50f
-        val restorationStrength = 0.05f
-
-        // rx = originalX - currentX = 150 - 100 = 50f
-        // ry = originalY - currentY = 200 - 250 = -50f
-        // fx = rx * restorationStrength * 160f = 50 * 0.05 * 160 = 400.0
-        // fy = ry * restorationStrength * 160f = -50 * 0.05 * 160 = -400.0
-        val (fx, fy) = LavaPhysicsMath.calculateSpringRestorationForce(
-            currentX = currentX,
-            currentY = currentY,
-            originalX = originalX,
-            originalY = originalY,
-            restorationStrength = restorationStrength
-        )
-
-        assertEquals(400.0f, fx, floatTolerance)
-        assertEquals(-400.0f, fy, floatTolerance)
-    }
-
-    @Test
-    fun testHookeSpringRestorationIsZeroAtRestPosition() {
-        val (fx, fy) = LavaPhysicsMath.calculateSpringRestorationForce(
-            currentX = 100f,
-            currentY = 100f,
-            originalX = 100f,
-            originalY = 100f,
-            restorationStrength = 0.05f
-        )
-        assertEquals(0.0f, fx, floatTolerance)
-        assertEquals(0.0f, fy, floatTolerance)
-    }
-
-    // ------------------------------------------------------------------------
-    // 6. Circular Hue Interpolation & Phase Unwrapping
+    // 5. Circular Hue Interpolation & Phase Unwrapping
     // ------------------------------------------------------------------------
 
     @Test
@@ -305,7 +264,7 @@ class LavaPhysicsRegressionTest {
     }
 
     // ------------------------------------------------------------------------
-    // 7. Configuration Models & Preset Palettes Integrity
+    // 6. Configuration Models & Preset Palettes Integrity
     // ------------------------------------------------------------------------
 
     @Test

@@ -45,7 +45,7 @@ class LavaLampState(initiallyPaused: Boolean = false) {
      */
     fun addBlob(at: Offset, color: Color? = null) = send { addBlob(at, color) }
 
-    /** Does what shaking the device does: large blobs split, small ones are thrown around. No effect with reduced motion. */
+    /** Does what shaking the device does: large blobs split for a moment, small ones are thrown around. No effect with reduced motion. */
     fun shake() = send { sensors.shakeTriggered = true }
 
     /** Starts over with the blobs the lamp had at first, in new places. */

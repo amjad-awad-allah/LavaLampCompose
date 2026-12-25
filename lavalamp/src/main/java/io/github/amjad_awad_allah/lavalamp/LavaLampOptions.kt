@@ -41,12 +41,13 @@ data class LavaPhysics(
 }
 
 /**
- * An image that turns liquid under touch and tilt, then returns to its shape. The number of blobs is the number of
- * slices it is cut into.
+ * An image that takes the place of the blobs. It bends like jelly under touch, tilt, and shaking, and swings back into
+ * its shape. The parameters of the lamp that concern blobs have no effect on it.
  *
  * @param bitmap The image to show.
- * @param restorationStrength Stiffness of the springs that pull the slices back. 0 lets them float away. Cannot be negative.
- * @param tiltDeformation Whether tilting the device moves the slices.
+ * @param restorationStrength Stiffness of the springs that pull the image back into shape. 0 leaves it the way it was bent.
+ * Cannot be negative.
+ * @param tiltDeformation Whether tilting and shaking the device bend the image.
  */
 @Immutable
 data class LavaFluidImage(

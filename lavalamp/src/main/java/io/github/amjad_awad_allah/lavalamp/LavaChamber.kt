@@ -1,6 +1,7 @@
 package io.github.amjad_awad_allah.lavalamp
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 
@@ -24,11 +25,14 @@ internal class LavaChamber(val width: Float, val height: Float, val pixelsPerUni
     /** A position in pixels, as the simulation sees it. */
     fun toUnits(pixels: Offset): Offset = pixels / pixelsPerUnit
 
-    /** Size at which a fluid image is shown: stretched into the bottle, or fitted into the whole container. */
-    fun imageSize(image: ImageBitmap, containerMode: LavaContainerMode): Size {
-        if (containerMode == LavaContainerMode.GLASS_BOTTLE) return Size(lampWidth * 0.8f, lampHeight * 0.7f)
+    /** Where a fluid image is shown: stretched into the bottle, or fitted into the whole container. */
+    fun imageBounds(image: ImageBitmap, containerMode: LavaContainerMode): Rect {
+        if (containerMode == LavaContainerMode.GLASS_BOTTLE) {
+            return Rect(Offset(centerX - lampWidth * 0.4f, glassTop + lampHeight * 0.15f), Size(lampWidth * 0.8f, lampHeight * 0.7f))
+        }
         val imageRatio = image.width.toFloat() / image.height.toFloat()
-        return if (imageRatio > width / height) Size(width, width / imageRatio) else Size(height * imageRatio, height)
+        val size = if (imageRatio > width / height) Size(width, width / imageRatio) else Size(height * imageRatio, height)
+        return Rect(Offset(centerX - size.width / 2f, centerY - size.height / 2f), size)
     }
 
     companion object {

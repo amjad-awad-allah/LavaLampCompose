@@ -156,6 +156,66 @@ class LavaSimulationTest {
     }
 
     @Test
+    fun `every shake splits the blob again after its parts have melted together`() {
+        repeat(20) {
+            val simulation = simulation(blobs = 1)
+            simulation.step(frame)
+            val radius = simulation.blobs.single().baseRadius
+            repeat(4) { round ->
+                simulation.sensors.shakeTriggered = true
+                simulation.stepFor(0.5f)
+                assertEquals("round $round", 2, simulation.blobs.size)
+                simulation.stepFor(9f)
+                assertEquals("round $round", radius, simulation.blobs.single().baseRadius, 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun `shaking on and on keeps the number of blobs bounded and brings all of them back`() {
+        repeat(10) {
+            val simulation = simulation(blobs = 6)
+            simulation.step(frame)
+            val radii = simulation.blobs.map { it.baseRadius }.sorted()
+            repeat(20) {
+                simulation.sensors.shakeTriggered = true
+                simulation.stepFor(0.2f)
+            }
+            assertTrue("${simulation.blobs.size}", simulation.blobs.size in 12..24)
+            simulation.stepFor(20f)
+            assertEquals(radii.size, simulation.blobs.size)
+            simulation.blobs.map { it.baseRadius }.sorted().zip(radii).forEach { (now, before) -> assertEquals(before, now, 0.01f) }
+        }
+    }
+
+    @Test
+    fun `radius never jumps when parts melt together`() {
+        val simulation = simulation(blobs = 1)
+        simulation.step(frame)
+        simulation.sensors.shakeTriggered = true
+        simulation.step(frame)
+        var before = simulation.blobs.maxOf { it.baseRadius }
+        repeat(600) {
+            simulation.step(frame)
+            val now = simulation.blobs.maxOf { it.baseRadius }
+            assertTrue(abs(now - before) < 5f)
+            before = now
+        }
+    }
+
+    @Test
+    fun `liquid pinched off while the parts are apart is not created anew`() {
+        val simulation = simulation(blobs = 1)
+        simulation.step(frame)
+        val radius = simulation.blobs.single().baseRadius
+        simulation.sensors.shakeTriggered = true
+        simulation.step(frame)
+        simulation.blobs[0].baseRadius *= 0.5f
+        simulation.stepFor(10f)
+        assertTrue(simulation.blobs.single().baseRadius < radius * 0.9f)
+    }
+
+    @Test
     fun `blobs are pushed out of an obstacle`() {
         val obstacle = Rect(400f, 900f, 700f, 1200f)
         val simulation = simulation(LavaSimulationConfig(obstacles = listOf(obstacle)), blobs = 1)

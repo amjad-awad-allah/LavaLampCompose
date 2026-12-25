@@ -77,34 +77,6 @@ internal object LavaPhysicsMath {
     }
 
     /**
-     * Calculates Hooke's spring restoration force scalar for a single displacement axis.
-     * Formula: displacement * restorationStrength * 160f.
-     */
-    fun calculateSpringRestorationForce(
-        displacement: Float,
-        restorationStrength: Float
-    ): Float {
-        return displacement * restorationStrength * 160f
-    }
-
-    /**
-     * Calculates Hooke's spring restoration force vector for fluid images.
-     */
-    fun calculateSpringRestorationForce(
-        currentX: Float,
-        currentY: Float,
-        originalX: Float,
-        originalY: Float,
-        restorationStrength: Float
-    ): Pair<Float, Float> {
-        val rx = originalX - currentX
-        val ry = originalY - currentY
-        val fx = calculateSpringRestorationForce(rx, restorationStrength)
-        val fy = calculateSpringRestorationForce(ry, restorationStrength)
-        return Pair(fx, fy)
-    }
-
-    /**
      * Clamps a single velocity component if total speed exceeds maxSpeed (380f).
      * Formula: (velocityComponent / currentSpeed) * maxSpeed.
      */

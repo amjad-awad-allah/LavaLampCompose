@@ -93,6 +93,7 @@ internal object LavaTether {
                 daughter.isAttachedToFinger = false
                 parent.snapRecoilTime = 0f
                 daughter.snapRecoilTime = 0f
+                parent.growTo = -1f
                 // The droplet takes its liquid with it, so the total amount of liquid stays constant.
                 parent.baseRadius = sqrt(
                     (parent.baseRadius * parent.baseRadius - daughter.baseRadius * daughter.baseRadius)
