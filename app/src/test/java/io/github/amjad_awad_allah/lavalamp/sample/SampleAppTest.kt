@@ -1,5 +1,6 @@
 package io.github.amjad_awad_allah.lavalamp.sample
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,9 +47,11 @@ class SampleAppTest {
             rule.onNodeWithText("Living liquid for Jetpack Compose").assertDoesNotExist()
 
             rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            // A screen that stands still draws no frames, which would notice the change while the clock is stopped
+            Snapshot.sendApplyNotifications()
             rule.waitForIdle()
             frames(40)
-            rule.onNodeWithText(title).assertIsDisplayed()
+            assertTrue("$title is not where it was", rule.onNodeWithText(title).isDisplayed())
         }
     }
 

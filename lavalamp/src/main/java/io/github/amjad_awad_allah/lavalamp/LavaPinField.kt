@@ -69,6 +69,8 @@ object LavaPinFieldDefaults {
  * `Modifier.semantics { contentDescription = "PIN" }`.
  * @param length Number of digits.
  * @param enabled When false, the field takes no input and is shown faded.
+ * @param readOnly Shows no keyboard and takes no input, for a screen with its own number keys. The next cell is always
+ * marked then.
  * @param isError Shakes the drops once when it becomes true, and colors them in [errorColor] for as long as it is.
  * @param showDigits Shows the digits on their drops, for codes that are no secret.
  * @param colors Colors of the drops from the first cell to the last. Must not be empty.
@@ -83,6 +85,7 @@ fun LavaPinField(
     modifier: Modifier = Modifier,
     length: Int = 4,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
     isError: Boolean = false,
     showDigits: Boolean = false,
     colors: List<Color> = LavaPinFieldDefaults.Colors,
@@ -112,6 +115,7 @@ fun LavaPinField(
         },
         modifier = modifier,
         enabled = enabled,
+        readOnly = readOnly,
         textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
         cursorBrush = SolidColor(Color.Transparent),
         keyboardOptions = keyboardOptions,
@@ -128,7 +132,7 @@ fun LavaPinField(
                     .alpha(if (enabled) 1f else 0.5f)
             ) {
                 Box(Modifier.alpha(0f)) { textField() }
-                Drops(motion, cellColors, errorColor, digits.length.takeIf { isFocused }, Modifier.matchParentSize())
+                Drops(motion, cellColors, errorColor, digits.length.takeIf { enabled && (isFocused || readOnly) }, Modifier.matchParentSize())
                 if (showDigits) {
                     Digits(digits, motion, if (isError) List(length) { errorColor } else cellColors, Modifier.align(Alignment.BottomStart))
                 }
@@ -206,11 +210,14 @@ private fun Drops(
     Box(
         modifier.drawBehind {
             @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
+            val cell = CellWidth.toPx()
             colors.forEachIndexed { index, own ->
                 val color = lerp(own, errorColor, motion.alarm)
                 val center = cellCenter(index, motion.shake)
-                drawCircle(color.copy(alpha = 0.2f), CellWidth.toPx() * RING_RADIUS, center)
-                if (index == activeCell) drawCircle(color, CellWidth.toPx() * RING_RADIUS, center, style = Stroke(2.dp.toPx()))
+                val isActive = index == activeCell
+                val line = if (isActive) 2.5.dp.toPx() else 1.5.dp.toPx()
+                drawCircle(color.copy(alpha = 0.16f), cell * RING_RADIUS, center)
+                drawCircle(color.copy(alpha = if (isActive) 1f else 0.5f), cell * RING_RADIUS - line / 2f, center, style = Stroke(line))
             }
         }
     )
@@ -259,4 +266,4 @@ private val CellWidth = 52.dp
 /** The cells are at the bottom, with space above for the drops to fall. */
 private const val HEIGHT_IN_CELLS = 1.7f
 private const val RING_RADIUS = 0.42f
-private const val DROP_RADIUS = 0.4f
+private const val DROP_RADIUS = 0.38f

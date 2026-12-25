@@ -222,7 +222,7 @@ LavaSplitChoice(
 )
 ```
 
-- Two liquids flow side by side. Dragging from one side towards the other pulls out a drop. When it touches the other liquid, both melt together and the chosen one floods the rest.
+- Two liquids flow side by side and exchange drops all the time. Dragging from one side towards the other pulls out a drop. The other liquid sends one to meet it. When they touch, both liquids mix, and the chosen one floods the rest.
 - Letting go earlier pulls the drop back, and a tap only moves the liquid.
 - Set `choice` back to `null` to ask again.
 - `LavaSplitChoiceDefaults.colors(start, end)` keeps the content readable on any two palettes.
@@ -262,6 +262,7 @@ LavaPinField(value = code, onValueChange = { code = it }, length = 6, showDigits
 
 - A drop falls and splashes with each digit. A complete code melts together, and a wrong one falls apart and shakes.
 - It is a real text field: it opens the number keyboard, takes pasted codes, and accepts digits of any language. `onValueChange` only gets the digits 0 to 9.
+- For a screen with its own number keys, set `readOnly = true` and change `value` yourself.
 - Screen readers treat it as a password unless `showDigits` is set. Name it with `Modifier.semantics { contentDescription = "PIN" }`.
 - `reducedMotion = true` lets the drops grow in place without falling or shaking, and "Remove animations" in the system settings shows them at once.
 

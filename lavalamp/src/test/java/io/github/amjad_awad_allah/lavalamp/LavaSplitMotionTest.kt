@@ -92,4 +92,45 @@ class LavaSplitMotionTest {
     fun `starts covered if the choice was made before`() {
         assertTrue(LavaSplitMotion(LavaSplitSide.START).isCovered)
     }
+
+    private class Drop(val x: Float, val radius: Float, val mixture: Float)
+
+    private fun drops() = buildList { motion.forEachDrop { x, _, radius, mixture -> add(Drop(x, radius, mixture)) } }
+
+    @Test
+    fun `drops change sides all the time, and take on the color of the other side`() {
+        val seen = mutableListOf<Drop>()
+        run(1200) { seen += drops() }
+        assertTrue(seen.any { it.x < 0.47f } && seen.any { it.x > 0.53f })
+        for (drop in seen) {
+            if (drop.x < 0.36f) assertEquals(0f, drop.mixture, 0.05f)
+            if (drop.x > 0.64f) assertEquals(1f, drop.mixture, 0.05f)
+        }
+    }
+
+    @Test
+    fun `the other side answers a pull with a drop of its own`() {
+        motion.press(LavaSplitSide.START, 0.4f)
+        motion.drag(0.18f, 0.4f)
+        run(1, isCalm = true)
+        assertTrue(drops().any { it.x > motion.dropX && it.mixture > 0.7f })
+    }
+
+    @Test
+    fun `both liquids mix during the flood, and nothing of it is left`() {
+        motion.moveTo(LavaSplitSide.START)
+        var hasMixed = false
+        run(240) { hasMixed = hasMixed || motion.level > 0.9f && drops().any { it.mixture == 1f && it.radius > 0.04f && it.x < 1f } }
+        assertTrue(hasMixed)
+        assertTrue(motion.isCovered)
+        assertTrue(drops().isEmpty())
+    }
+
+    @Test
+    fun `calm liquids exchange nothing`() {
+        run(300, isCalm = true) { assertTrue(drops().isEmpty()) }
+        motion.moveTo(LavaSplitSide.END)
+        run(300, isCalm = true) { assertTrue(drops().size <= 4) }
+        assertTrue(motion.isCovered)
+    }
 }

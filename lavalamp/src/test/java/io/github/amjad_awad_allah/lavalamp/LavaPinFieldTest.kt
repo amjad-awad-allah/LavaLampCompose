@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -74,6 +75,17 @@ class LavaPinFieldTest {
         pin = "123456"
         show(enabled = false)
         field.assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a read-only field shows what it is given, and takes no input`() {
+        pin = "12"
+        rule.setContent { LavaPinField(pin, { pin = it }, Modifier.testTag("pin"), readOnly = true) }
+        field.performClick()
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetText))
+        pin = "123"
+        rule.waitForIdle()
+        rule.runOnIdle { assertEquals("123", pin) }
     }
 
     @Test

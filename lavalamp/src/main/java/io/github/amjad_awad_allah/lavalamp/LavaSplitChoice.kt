@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -61,6 +62,7 @@ import io.github.amjad_awad_allah.lavalamp.LavaRenderer.drawBlob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** The sides of a [LavaSplitChoice]. */
@@ -129,10 +131,10 @@ object LavaSplitChoiceDefaults {
 
 /**
  * A choice between two things that must not happen by accident, such as answering or declining a call: two liquids side
- * by side with a flowing border.
+ * by side that exchange drops across a flowing border.
  *
- * Dragging from one side towards the other pulls a drop out of its liquid. When it touches the other liquid, a drop
- * comes to meet it, both melt together, and the chosen side floods the other one. Letting go earlier pulls the drop
+ * Dragging from one side towards the other pulls a drop out of its liquid. The other liquid sends one to
+ * meet it. When they touch, both liquids mix, and the chosen one floods the rest. Letting go earlier pulls the drop
  * back. A tap only moves the liquid.
  *
  * ```
@@ -274,7 +276,7 @@ private fun RowScope.Side(
                 translationX = (motion.level.coerceIn(0f, 1f) - 0.5f) * size.width * if (isMirrored) -1f else 1f
                 val share = if (side == LavaSplitSide.START) motion.level else 1f - motion.level
                 // Makes room for the drop of the other side
-                val isGiving = motion.pull != 0f && (motion.pull < 0f) == (side == LavaSplitSide.START)
+                val isGiving = motion.choice != side && motion.pull != 0f && (motion.pull < 0f) == (side == LavaSplitSide.START)
                 val pressure = if (isGiving) abs(motion.pull) / LavaSplitMotion.REACH else 0f
                 alpha = (share * 3f).coerceIn(0f, 1f) * (1f - pressure).coerceAtLeast(0f)
             }
@@ -308,24 +310,21 @@ private fun Liquids(motion: LavaSplitMotion, colors: LavaSplitChoiceColors, modi
     val effects = remember { LavaEffectCache(LegibleLight) }
     Box(
         modifier
-            .graphicsLayer { renderEffect = effects.forBlobRadius(size.width * LavaSplitMotion.DROP_RADIUS) }
+            .graphicsLayer { renderEffect = effects.forBlobRadius(size.width * LavaSplitMotion.MELT_RADIUS) }
             .drawWithCache {
                 val startLiquid = LavaSplitLiquid(colors.start, 0.25f, size)
                 val endLiquid = LavaSplitLiquid(colors.end, 0.75f, size)
+                val mixtures = List(MIXTURES) { LavaDropPaint(lerp(colors.start[0], colors.end[0], it / (MIXTURES - 1f))) }
                 val path = Path()
                 onDrawBehind {
                     @Suppress("UNUSED_VARIABLE") val redrawTick = motion.tick
-                    val hasDrop = effects.forBlobRadius(size.width * LavaSplitMotion.DROP_RADIUS) != null
+                    val isMelted = effects.forBlobRadius(size.width * LavaSplitMotion.MELT_RADIUS) != null
                     scale(if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, 1f) {
-                        drawSide(endLiquid, path, motion.time, size.width * 2f) { motion.endEdge(it, hasDrop) }
-                        drawSide(startLiquid, path, motion.time, -size.width) { motion.startEdge(it, hasDrop) }
-                        if (hasDrop && motion.dropRadius > 0f) {
-                            drawBlob(
-                                brush = if (motion.pull > 0f) startLiquid.drop else endLiquid.drop,
-                                x = motion.dropX * size.width,
-                                y = motion.pullY * size.width,
-                                radius = motion.dropRadius * size.width
-                            )
+                        drawSide(endLiquid, path, motion.time, size.width * 2f) { motion.endEdge(it, isMelted) }
+                        drawSide(startLiquid, path, motion.time, -size.width) { motion.startEdge(it, isMelted) }
+                        motion.forEachDrop { x, y, radius, mixture ->
+                            val paint = mixtures[(mixture * mixtures.lastIndex).roundToInt().coerceIn(mixtures.indices)]
+                            drawDrop(paint, Offset(x, y) * size.width, radius * size.width, isMelted)
                         }
                     }
                 }
@@ -335,7 +334,6 @@ private fun Liquids(motion: LavaSplitMotion, colors: LavaSplitChoiceColors, modi
 
 private class LavaSplitLiquid(colors: List<Color>, val middle: Float, size: Size) {
     val body: Brush = Brush.verticalGradient(listOf(colors[0], colors[2 % colors.size]), endY = size.height)
-    val drop: Brush = LavaRenderer.blobBrush(colors[0])
     val currents: List<Brush> = List(CURRENTS) {
         val color = colors[(it + 1) % colors.size]
         Brush.radialGradient(
@@ -354,7 +352,7 @@ private inline fun DrawScope.drawSide(
     edge: (y: Float) -> Float
 ) {
     val width = size.width
-    val overlap = width * LavaSplitMotion.DROP_RADIUS
+    val overlap = width * LavaSplitMotion.MELT_RADIUS
     path.rewind()
     path.moveTo(outer, -overlap)
     for (i in 0..EDGE_SEGMENTS) {
@@ -378,4 +376,5 @@ private inline fun DrawScope.drawSide(
 }
 
 private const val CURRENTS = 3
+private const val MIXTURES = 13
 private const val EDGE_SEGMENTS = 56

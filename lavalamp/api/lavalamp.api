@@ -372,7 +372,7 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaPinFieldDefaults {
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaPinFieldKt {
-	public static final fun LavaPinField-zILrveg (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;IZZZLjava/util/List;JLandroidx/compose/foundation/text/KeyboardOptions;Landroidx/compose/foundation/text/KeyboardActions;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;III)V
+	public static final fun LavaPinField-lAynsjw (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;IZZZZLjava/util/List;JLandroidx/compose/foundation/text/KeyboardOptions;Landroidx/compose/foundation/text/KeyboardActions;ZLandroidx/compose/foundation/interaction/MutableInteractionSource;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaPullToRefreshDefaults {
