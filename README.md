@@ -3,12 +3,12 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.amjad-awad-allah/LavaLampCompose.svg?style=for-the-badge&label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.amjad-awad-allah/LavaLampCompose)
 [![CI](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml/badge.svg)](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Compose%20BOM-2025.02.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com/jetpack/compose/bom)
-[![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
+[![Release Version](https://img.shields.io/badge/Release-v2.8.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
-**LavaLamp** is a viscous fluid physics simulation library designed for **Jetpack Compose**. It provides organic fluid metaballs, 3D AGSL refraction shaders on supported Android versions, dynamic touch interaction, accelerometer tilt reactions, physical obstacle deflection, liquid image warping with spring-mass restoration, audio-reactive modulation, and ambient micro-particles.
+**LavaLamp** is a viscous fluid physics simulation library designed for **Jetpack Compose**. It provides organic fluid metaballs, 3D AGSL refraction shaders on supported Android versions, dynamic touch interaction, accelerometer tilt reactions, physical obstacle deflection, liquid image warping with spring-mass restoration, audio-reactive modulation, and ambient micro-particles. It also comes with ready-made components: a loading indicator, a button, and a card filled with the same liquid.
 
-> **Current Published Release:** `2.6.0` (Available on Maven Central)
+> **Current Published Release:** `2.8.0` (Available on Maven Central)
 
 ---
 
@@ -18,6 +18,9 @@
 - [Quick Start](#quick-start)
 - [Key Features](#key-features)
 - [Ready-Made Components](#ready-made-components)
+  - [Loading Indicator](#loading-indicator)
+  - [Button](#button)
+  - [Card](#card)
 - [Configuration & API Reference](#configuration--api-reference)
   - [LavaLamp Parameters](#lavalamp-parameters)
   - [Presets & Enums](#presets--enums)
@@ -30,10 +33,13 @@
   - [Control from Code](#control-from-code)
 - [Accessibility (Reduced Motion)](#accessibility-reduced-motion)
 - [Performance Options](#performance-options)
+  - [Framerate Limiting](#framerate-limiting-targetfps)
+  - [Adaptive Quality](#adaptive-quality-quality)
 - [Audio-Reactive Functionality](#audio-reactive-functionality)
 - [Requirements & Compatibility](#requirements--compatibility)
 - [R8 / ProGuard](#r8--proguard)
 - [Visual Demos & Showcase](#visual-demos--showcase)
+- [Upgrading from 2.6](#upgrading-from-26)
 - [Changelog](#changelog)
 - [License](#license)
 - [Author & Contact](#author--contact)
@@ -57,7 +63,7 @@ Add the dependency to your application module's `build.gradle.kts` (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.6.0")
+    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.8.0")
 }
 ```
 
@@ -65,7 +71,7 @@ Or in `build.gradle` (Groovy DSL):
 
 ```groovy
 dependencies {
-    implementation 'io.github.amjad-awad-allah:LavaLampCompose:2.6.0'
+    implementation 'io.github.amjad-awad-allah:LavaLampCompose:2.8.0'
 }
 ```
 
@@ -88,11 +94,17 @@ fun SimpleLavaScreen() {
 }
 ```
 
+To follow the colors of your app theme, see [`LavaLampColors`](#lavalampcolors). To put liquid into a button, a card, or a loading indicator, see [Ready-Made Components](#ready-made-components).
+
 ---
 
 ## Key Features
 
-- 💧 **Viscous Fluid Dynamics**: Organic metaballs with convection buoyancy, horizontal sine drifts, volumetric SPH-style soft repulsion, and surface tension cohesion.
+- 💧 **Viscous Fluid Dynamics**: Organic metaballs that wander on paths of their own, meet, melt together, and part again, driven by buoyancy, SPH-style soft repulsion, and light cohesion.
+- 🧩 **Ready-Made Components**: `LavaLoadingIndicator`, `LavaButton`, and `LavaCard`, with text that stays readable on any palette.
+- 🎨 **Theme Colors**: Seven presets, or the colors of your own light or dark theme, with smooth changes between them.
+- 🎛️ **Control from Code**: Pause and resume the lamp, add blobs, shake it, or start over.
+- 🔋 **Adaptive Quality**: Saves energy in battery saver mode, on a hot device, and when frames are late.
 - ⚡ **3D AGSL Refraction Shaders**: Hardware-accelerated Blinn-Phong lighting, real-time normal estimation from alpha channels, specular highlights, and edge glows on Android 13+ (API 33+), with automatic fallbacks for earlier API levels.
 - 👆 **Tactile Touch Interaction**: Drag, stretch, fling, and split metaballs with viscous neck pinching and spring recoil.
 - 📱 **Accelerometer Tilt & Shake**: Dynamic sloshing responding to device orientation and shake emulsification.
@@ -101,7 +113,7 @@ fun SimpleLavaScreen() {
 - 🎙️ **Audio-Reactive Modulation**: Modulates blob scale, buoyancy, and visual dynamics using normalized frequency bands.
 - ✨ **Ambient Micro-Particles**: Floating glowing dust layer that drifts with convection, gravity, and fluid drag.
 - ♿ **Reduced Motion Support**: Dampens fluid speed, disables rapid scale breathing, and suppresses shake splitting for users with motion sensitivity.
-- 🔋 **Lifecycle Aware**: Physics execution and sensor listeners pause automatically when the app is backgrounded.
+- 🔄 **Lifecycle Aware**: Physics execution and sensor listeners pause automatically when the app is backgrounded.
 
 ---
 
@@ -113,6 +125,8 @@ fun SimpleLavaScreen() {
 LavaLoadingIndicator()                          // Unknown duration
 LavaLoadingIndicator(progress = { uploaded })   // From 0f to 1f
 ```
+
+Without a progress, drops circle, melt together, and part. With one, liquid rises in a round glass.
 
 - 48 dp by default and usable from 24 dp; change it with `Modifier.size()`.
 - `colors` takes any list of colors, for example `listOf(scheme.primary, scheme.tertiary, scheme.secondary)`.
@@ -142,6 +156,7 @@ LavaCard(Modifier.fillMaxWidth()) { contentColor ->
 ```
 
 - Slow liquid behind any content, clipped to `shape`. It does not react to touch or tilt.
+- It takes its size from the content unless the modifier sets one.
 - It stops while the card is scrolled off the screen or the app is in the background.
 - At most 30 frames per second, on the same frames for all cards, and at `LavaQuality.MEDIUM` by default.
 - `LavaCardDefaults.colors(palette)` keeps text readable, like that of the button.
@@ -430,7 +445,7 @@ LavaLamp(
 When `reducedMotion` is enabled:
 - Physics simulation delta speed is dampened by 75% (`speed * 0.25f`).
 - Rapid scale breathing and `pulseSpeed` oscillations are completely disabled.
-- Horizontal sine drift is flattened to zero.
+- Blobs stop wandering and only follow `gravityMode`.
 - Device tilt and shake-induced blob splitting are suppressed.
 
 You can connect this directly to system accessibility settings:
@@ -474,6 +489,16 @@ LavaLamp(
 | `LOW` | Up to 30 | Half the width and height | Off |
 
 `LavaQuality.AUTO`, the default, starts with `HIGH`. It changes to `MEDIUM` when frames are late again and again or the device gets warm (API 29+), and to `LOW` in battery saver mode or when the device is hot. It goes down within seconds and up slowly. The resolution only matters on API 31+, where the liquid melts together.
+
+On a 120 Hz phone with Android 16, a full-screen lamp took this much GPU time per second:
+
+| Level | GPU time per second | Compared to `HIGH` |
+|---|---|---|
+| `HIGH` | 299 ms | |
+| `MEDIUM` | 211 ms | 29% less |
+| `LOW` | 73 ms | 76% less |
+
+The sample app has a Performance Test screen that measures this on your own device.
 
 ### Resource Management
 - **Lifecycle Integration**: The internal simulation uses `repeatOnLifecycle(Lifecycle.State.STARTED)` and `RESUMED` for sensor listeners, pausing execution and releasing accelerometer listeners when the app is backgrounded.
@@ -535,7 +560,7 @@ LavaLamp(
 | **Target SDK** | `targetSdk = 35` (Android 15) | Validated with modern Android toolchains. |
 | **3D AGSL Shaders** | Android 13+ (API 33+) | Hardware-accelerated 3D refraction and specular highlights. |
 | **Hardware Blur** | Android 12 & 12L (API 31–32) | Hardware-accelerated `RenderEffect` blur and thresholding. |
-| **Fallback Rendering** | API 24–30 | Skia canvas additive color blending fallback. |
+| **Fallback Rendering** | API 24–30 | Soft blobs that overlap instead of melting together. |
 | **Java Version** | Java 17 / JVM 17 | Compatible with modern Gradle toolchains. |
 | **Compose BOM** | `2025.02.00` | Works with Jetpack Compose Foundation and Graphics. |
 
@@ -549,7 +574,9 @@ No additional rules are required. The library uses no reflection, and Jetpack Co
 
 ## Visual Demos & Showcase
 
-The repository includes a companion showcase application in the `app` module demonstrating interactive features:
+The repository includes a sample application in the `app` module. Besides the showcases below, it has screens for the ready-made components, control from code, obstacles, liquid images, sound and particles, color blending, and a performance test.
+
+The recordings were made with an earlier version. Since 2.8, blobs are smaller and flow more freely.
 
 ### Interactive Showcases
 
@@ -583,26 +610,38 @@ The repository includes a companion showcase application in the `app` module dem
 
 ---
 
+## Upgrading from 2.6
+
+No code changes are needed, and libraries compiled against 2.6 keep working. These defaults look or behave differently:
+
+- **Blob size**: Blobs are smaller, most of all in small containers. Raise `blobScale` to get closer to the previous size.
+- **Flow**: Blobs spread out and wander instead of gathering in one lump.
+- **Quality**: The lamp may lower its frame rate and resolution to save energy. Pass `quality = LavaQuality.HIGH` to turn this off.
+
+---
+
 ## Changelog
 
 ### [v2.8.0] - Unreleased
-- **Control from code**: New `rememberLavaLampState()` to pause and resume the lamp, add blobs, shake, and reset it. A paused lamp requests no frames.
-- **Adaptive quality**: New `quality` parameter. By default the lamp now saves energy in battery saver mode, on a hot device, and when frames are late. Pass `LavaQuality.HIGH` for the previous behavior.
-- **Card**: New `LavaCard`, a container with slow liquid behind its content that stops when it is scrolled off the screen.
 
-### [v2.7.0] - Unreleased
-- **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
-- **Button**: New `LavaButton`, filled with liquid that reacts to the finger, with legible colors from any palette.
+**New**
+- **Loading indicator**: `LavaLoadingIndicator`, with or without a known progress.
+- **Button**: `LavaButton`, filled with liquid that reacts to the finger, with legible colors from any palette.
+- **Card**: `LavaCard`, a container with slow liquid behind its content that stops when it is scrolled off the screen.
 - **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
-- **Livelier flow**: Blobs now wander on paths of their own, meet, melt together, and part again, instead of gathering in one dense lump. In the glass bottle they circulate instead of collecting at the top.
-- **Smaller blobs**: About 10% smaller on a full screen and up to 40% in small containers. Raise `blobScale` to get closer to the previous size.
-- **Downward flow**: Liquid now also flows down when the device is raised, and follows a finger held below it. Before, `gravityMode = UP` always won.
-- **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
+- **Control from code**: `rememberLavaLampState()` pauses and resumes the lamp, adds blobs, shakes, and resets it. A paused lamp requests no frames.
+- **Adaptive quality**: New `quality` parameter. By default the lamp saves energy in battery saver mode, on a hot device, and when frames are late.
+
+**Changed**
+- **Livelier flow**: Blobs wander on paths of their own, meet, melt together, and part again, instead of gathering in one dense lump. In the glass bottle they circulate instead of collecting at the top.
+- **Smaller blobs**: About 10% smaller on a full screen and up to 40% in small containers.
+- **Smooth color changes**: Switching style or colors fades over 0.6 seconds instead of jumping.
+- **Dependencies**: Compose UI is exposed as an `api` dependency, and the unused Material 3 dependency was removed.
 - **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.
 
-### [v2.6.1] - Unreleased
-- **Gravity while holding the device**: Vertical tilt is now measured relative to the resting posture and capped, so an upright device no longer pushes blobs against `gravityMode`. Tilt also follows the screen orientation.
-- **Tap**: Tapping a blob no longer replaces it with its smaller daughter droplet.
+**Fixed**
+- **Gravity while holding the device**: Vertical tilt is measured relative to the resting posture, so an upright device no longer pushes blobs against `gravityMode`. Raising the device lets the liquid flow down, and tilt follows the screen orientation.
+- **Touch**: Liquid follows a finger held below it. Tapping a blob no longer replaces it with its smaller daughter droplet, additional fingers no longer make blobs jump, and disabling `interactive` mid-touch releases the blob.
 - **Pinch-off**: The neck now snaps at the documented `2.3f` ratio and flings the daughter instead of the parent. Dividing conserves the amount of liquid and is limited, so dragging no longer adds blobs without end.
 - **`targetFps`**: Fixed displays running slightly above 60 Hz dropping to 30 FPS, and 90/144 Hz displays missing the target.
 - **`shaderConfig`**: Refraction, specular, and light changes now apply immediately at runtime (API 33+).
@@ -613,10 +652,8 @@ The repository includes a companion showcase application in the `app` module dem
 - **Narrow glass bottles**: Blobs wider than the glass rest in the middle instead of jittering between the walls.
 - **`reducedMotion`**: Now also disables visible breathing, `pulseSpeed`, and device tilt.
 - **`audioInfluence`**: `0f` now fully disables audio reactivity, and movement only speeds up while there is sound.
-- **Touch**: Additional fingers no longer make blobs jump, and disabling `interactive` mid-touch releases the blob.
 - **Shader edges**: Blob edges are now smooth instead of jagged, because the shader returns premultiplied colors.
 - **`LavaAudioProcessor`**: Handles an unavailable or lost microphone without crashing or spinning, `stop()` no longer blocks the calling thread, and bands return to `0` when recording stops.
-- **Dependencies**: Compose UI is exposed as an `api` dependency, and the unused Material 3 dependency was removed.
 - **Documentation**: Clarified what `flowIntensity`, `viscosity`, `pulseSpeed`, `noiseOverlay`, and `LavaMode.Png` do.
 - **Crash fix**: An empty `customColors` list falls back to the style colors.
 
