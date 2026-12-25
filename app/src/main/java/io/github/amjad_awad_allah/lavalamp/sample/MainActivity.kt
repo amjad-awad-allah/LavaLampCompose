@@ -179,7 +179,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                 MiniShowcaseCard(title = "Thick Honey Viscosity", desc = "High blur and sticky threshold") {
                     LavaLamp(
                         modifier = Modifier.fillMaxSize(),
-                        blobCount = 4,
+                        blobCount = 6,
                         speed = 0.5f,
                         viscosity = LavaViscosity.THICK_HONEY,
                         mode = LavaMode.Vector(LavaLampStyle.CLASSIC_70S),
@@ -236,7 +236,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                     LavaLamp(
                         modifier = Modifier.fillMaxSize(),
                         blobCount = 5,
-                        speed = 0.2f,
+                        speed = 0.6f,
                         gravityMode = LavaGravity.ZERO_GRAVITY,
                         mode = LavaMode.Vector(LavaLampStyle.AURORA_FOREST),
                         containerMode = LavaContainerMode.AMBIENT_BACKGROUND
