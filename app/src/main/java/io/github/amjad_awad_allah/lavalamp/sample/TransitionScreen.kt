@@ -19,9 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,40 +50,35 @@ fun TransitionScreen(onBack: () -> Unit) {
     var opened by remember { mutableStateOf<Drink?>(null) }
     // Kept while going back, so that the liquid has the same colors in both directions
     var style by remember { mutableStateOf(LavaLampStyle.CYBERPUNK) }
-    var isCalm by remember { mutableStateOf(false) }
     BackHandler { if (opened != null) opened = null else onBack() }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        LavaTransition(
-            targetState = opened,
-            modifier = Modifier.fillMaxSize(),
-            colors = style.colors,
-            direction = if (opened == null) LavaTransitionDirection.DOWN else LavaTransitionDirection.UP,
-            reducedMotion = isCalm
-        ) { drink ->
-            Surface(Modifier.fillMaxSize()) {
-                if (drink == null) {
-                    Menu(isCalm, { isCalm = it }, onBack) {
-                        style = it.style
-                        opened = it
-                    }
-                } else {
-                    Details(drink) { opened = null }
+    LavaTransition(
+        targetState = opened,
+        modifier = Modifier.fillMaxSize(),
+        colors = style.colors,
+        direction = if (opened == null) LavaTransitionDirection.DOWN else LavaTransitionDirection.UP
+    ) { drink ->
+        Surface(Modifier.fillMaxSize()) {
+            if (drink == null) {
+                Menu(onBack) {
+                    style = it.style
+                    opened = it
                 }
+            } else {
+                Details(drink) { opened = null }
             }
         }
     }
 }
 
 @Composable
-private fun Menu(isCalm: Boolean, onCalmChange: (Boolean) -> Unit, onBack: () -> Unit, onOpen: (Drink) -> Unit) {
+private fun Menu(onBack: () -> Unit, onOpen: (Drink) -> Unit) {
     Column {
-        ScreenHeader("Screen Transition", "Open a drink, then go back", onBack)
+        ScreenHeader("Screen Transition", "Open a drink, then go back to the menu", onBack)
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Menu", style = MaterialTheme.typography.headlineLarge)
             for (drink in Drinks) {
                 Card(onClick = { onOpen(drink) }, modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -100,10 +93,6 @@ private fun Menu(isCalm: Boolean, onCalmChange: (Boolean) -> Unit, onBack: () ->
                         }
                     }
                 }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Reduced motion", Modifier.weight(1f))
-                Switch(checked = isCalm, onCheckedChange = onCalmChange)
             }
         }
     }

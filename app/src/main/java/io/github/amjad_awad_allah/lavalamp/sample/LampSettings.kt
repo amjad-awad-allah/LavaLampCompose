@@ -8,16 +8,19 @@ import io.github.amjad_awad_allah.lavalamp.LavaContainerMode
 import io.github.amjad_awad_allah.lavalamp.LavaGlassStyle
 import io.github.amjad_awad_allah.lavalamp.LavaGravity
 import io.github.amjad_awad_allah.lavalamp.LavaLamp
+import io.github.amjad_awad_allah.lavalamp.LavaLampState
 import io.github.amjad_awad_allah.lavalamp.LavaLampStyle
 import io.github.amjad_awad_allah.lavalamp.LavaMode
 import io.github.amjad_awad_allah.lavalamp.LavaParticles
 import io.github.amjad_awad_allah.lavalamp.LavaPhysics
 import io.github.amjad_awad_allah.lavalamp.LavaPhysicsConfig
+import io.github.amjad_awad_allah.lavalamp.LavaQuality
 import io.github.amjad_awad_allah.lavalamp.LavaShaderConfig
 import io.github.amjad_awad_allah.lavalamp.LavaViscosity
+import io.github.amjad_awad_allah.lavalamp.rememberLavaLampState
 import java.util.Locale
 
-/** Everything the sandbox can change about a lamp. The defaults are those of the library. */
+/** Everything the lamp designer can change about a lamp. The defaults are those of the library. */
 data class LampSettings(
     val style: LavaLampStyle = LavaLampStyle.CYBERPUNK,
     val containerMode: LavaContainerMode = LavaContainerMode.AMBIENT_BACKGROUND,
@@ -30,7 +33,8 @@ data class LampSettings(
     val appearance: LavaAppearance = LavaAppearance(),
     val physics: LavaPhysics = LavaPhysics(),
     val hasParticles: Boolean = false,
-    val mixesColors: Boolean = false
+    val mixesColors: Boolean = false,
+    val quality: LavaQuality = LavaQuality.AUTO
 )
 
 enum class LampPreset(val label: String, val description: String, val settings: LampSettings) {
@@ -64,6 +68,10 @@ enum class LampPreset(val label: String, val description: String, val settings: 
         "Zero gravity", "Weightless blobs among glowing dust",
         LampSettings(gravityMode = LavaGravity.ZERO_GRAVITY, speed = 0.6f, hasParticles = true)
     ),
+    MIXED_COLORS(
+        "Mixed colors", "Blobs that take on each other's color when they touch",
+        LampSettings(LavaLampStyle.CYBERPUNK, blobCount = 8, blobScale = 1.3f, mixesColors = true)
+    ),
     FLAT(
         "Flat", "The bottle as a plain silhouette",
         LampSettings(
@@ -74,7 +82,7 @@ enum class LampPreset(val label: String, val description: String, val settings: 
 }
 
 @Composable
-fun LavaLamp(settings: LampSettings, modifier: Modifier = Modifier) {
+fun LavaLamp(settings: LampSettings, modifier: Modifier = Modifier, state: LavaLampState = rememberLavaLampState()) {
     LavaLamp(
         modifier = modifier,
         blobCount = settings.blobCount,
@@ -88,7 +96,9 @@ fun LavaLamp(settings: LampSettings, modifier: Modifier = Modifier) {
         appearance = settings.appearance,
         physics = settings.physics,
         particles = if (settings.hasParticles) LavaParticles() else null,
-        colorMixing = if (settings.mixesColors) LavaColorMixing() else null
+        colorMixing = if (settings.mixesColors) LavaColorMixing() else null,
+        quality = settings.quality,
+        state = state
     )
 }
 
@@ -109,6 +119,7 @@ fun LampSettings.toKotlin(): String {
         if (physics != default.physics) add("physics", physics.toKotlin())
         if (hasParticles) add("particles", "LavaParticles()")
         if (mixesColors) add("colorMixing", "LavaColorMixing()")
+        add("quality", quality, default.quality)
     }
     return arguments.callOf("LavaLamp")
 }

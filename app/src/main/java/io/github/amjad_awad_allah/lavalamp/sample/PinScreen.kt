@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -60,21 +59,19 @@ fun PinScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var isLock by remember { mutableStateOf(true) }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                ScreenHeader("PIN Lock", "A drop falls with each digit", onBack)
-                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DemoChip("Lock screen", active = isLock) { isLock = true }
-                    DemoChip("One-time code", active = !isLock) { isLock = false }
-                }
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (isLock) Lock() else OneTimeCode()
-                }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            ScreenHeader("PIN Lock", if (isLock) "Tap the digits, and a drop falls for each" else "Type the code from the message", onBack)
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DemoChip("Lock screen", active = isLock) { isLock = true }
+                DemoChip("One-time code", active = !isLock) { isLock = false }
+            }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (isLock) Lock() else OneTimeCode()
             }
         }
     }

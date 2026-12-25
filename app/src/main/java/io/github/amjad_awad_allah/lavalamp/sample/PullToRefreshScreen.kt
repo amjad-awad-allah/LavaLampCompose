@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,18 +53,16 @@ fun PullToRefreshScreen(onBack: () -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.navigationBarsPadding()) {
-                ScreenHeader("Pull to Refresh", "Pull the list down, then let go", onBack)
-                // The same without a gesture
-                TextButton(onClick = { isRefreshing = true }, Modifier.align(Alignment.End), enabled = !isRefreshing) {
-                    Text("Refresh")
-                }
-                LavaPullToRefresh(isRefreshing, onRefresh = { isRefreshing = true }, Modifier.weight(1f)) {
-                    LazyColumn(Modifier.fillMaxSize(), list) {
-                        items(List(messageCount) { messageCount - it }, key = { it }) { Message(it) }
-                    }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.navigationBarsPadding()) {
+            ScreenHeader("Pull to Refresh", "Pull the list down, then let go", onBack)
+            // The same without a gesture
+            TextButton(onClick = { isRefreshing = true }, Modifier.align(Alignment.End), enabled = !isRefreshing) {
+                Text("Refresh")
+            }
+            LavaPullToRefresh(isRefreshing, onRefresh = { isRefreshing = true }, Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), list) {
+                    items(List(messageCount) { messageCount - it }, key = { it }) { Message(it) }
                 }
             }
         }

@@ -715,9 +715,13 @@ No additional rules are required. The library uses no reflection, and Jetpack Co
 
 ## Visual Demos & Showcase
 
-The repository includes a sample application in the `app` module. Besides the showcases below, it has screens for the ready-made components, control from code, obstacles, liquid images, sound and particles, color blending, and a performance test.
+The repository includes a sample application in the `app` module. Its home screen has three groups:
 
-The recordings were made with an earlier version. Since 2.8, blobs are smaller and flow more freely.
+- **Example screens**: a music player, a sign-in form, an incoming call, and a PIN lock.
+- **Components**: every ready-made component in use.
+- **Make your own**: a lamp designer that copies its code, liquid images, and a performance test.
+
+The recordings below were made with an earlier version, and some of their screens have changed since. Since 2.8, blobs are smaller and flow more freely.
 
 ### Interactive Showcases
 

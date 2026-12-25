@@ -94,7 +94,7 @@ fun LoginScreen(onBack: () -> Unit) {
             Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
                 ScreenHeader(
                     title = "Sign In",
-                    subtitle = "The liquid flows around the form",
+                    instruction = "Use any email and password",
                     onBack = onBack,
                     backModifier = Modifier.onGloballyPositioned { backBounds = it.boundsInRoot() }
                 )

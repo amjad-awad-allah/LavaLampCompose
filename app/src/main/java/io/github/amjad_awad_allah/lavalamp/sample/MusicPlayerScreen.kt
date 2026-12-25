@@ -117,7 +117,7 @@ fun MusicPlayerScreen(onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 0.8f to Color.Black.copy(0.55f))))
 
         Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ScreenHeader("Music Player", "Colors from the cover, motion from the beat", onBack)
+            ScreenHeader("Music Player", "Press play and watch the liquid", onBack)
             Box(Modifier.weight(1f).padding(horizontal = 72.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
                 Crossfade(cover, label = "cover") { image ->
                     Image(

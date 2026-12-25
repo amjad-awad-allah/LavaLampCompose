@@ -115,6 +115,30 @@ class SampleAppTest {
         rule.onNodeWithText(LampPreset.HONEY.description).assertIsDisplayed()
     }
 
+    @Test
+    fun `an image floats or bends`() {
+        scrollTo("Liquid Images")
+        rule.onNodeWithText("Liquid Images").performClick()
+        frames(40)
+        rule.onNodeWithText("Shake").performClick()
+        rule.onNodeWithText("Bending picture").performClick()
+        frames(5)
+        rule.onNodeWithText("Reset picture").assertIsDisplayed()
+        rule.onNodeWithText("Shake").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the designer pauses its lamp`() {
+        scrollTo("Lamp Designer")
+        rule.onNodeWithText("Lamp Designer").performClick()
+        frames(40)
+        rule.onNodeWithText("Actions").performClick()
+        frames(20)
+        rule.onNodeWithText("Pause").performClick()
+        frames(5)
+        rule.onNodeWithText("Resume").assertIsSelected()
+    }
+
     private fun firstSender() = listOf("Lina", "Omar", "Maya", "Sami", "Nour", "Karim", "Hala", "Ziad").minBy { name ->
         rule.onAllNodesWithText(name).fetchSemanticsNodes().minOfOrNull { it.boundsInRoot.top } ?: Float.MAX_VALUE
     }
@@ -133,9 +157,9 @@ class SampleAppTest {
 
     private companion object {
         val DEMOS = listOf(
-            "Music Player", "Sign In", "Incoming Call", "PIN Lock", "Ready-Made Components",
-            "Screen Transition", "Pull to Refresh", "Liquid Controls", "Floating Menu", "Performance Test",
-            "Physics Sandbox", "Splash Screen", "Custom PNG Objects", "Liquid Image Warp", "Color Blending", "Cinematic Showcase"
+            "Music Player", "Sign In", "Incoming Call", "PIN Lock",
+            "Button, Card, and Loading", "Switches and Sliders", "Floating Menu", "Pull to Refresh", "Screen Transition",
+            "Lamp Designer", "Liquid Images", "Performance Test"
         )
     }
 }

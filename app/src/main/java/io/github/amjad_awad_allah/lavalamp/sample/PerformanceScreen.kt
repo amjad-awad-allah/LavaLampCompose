@@ -22,14 +22,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,7 +90,7 @@ fun PerformanceScreen(onBack: () -> Unit) {
     val running = Schedule.getOrNull(step)
     var report by remember { mutableStateOf("") }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize()) {
         when (running) {
             null -> {}
             Scenario.CARDS -> key(step) { Cards(isScrolling = false) }
@@ -111,16 +110,19 @@ fun PerformanceScreen(onBack: () -> Unit) {
         }
         if (running == null) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).safeDrawingPadding().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text(
-                    "Takes three minutes. Unplug the charger, turn off battery saver, and do not touch the screen.",
-                    color = Color.White
-                )
-                Button(onClick = { step = 0 }) { Text("Start") }
-                Text(report, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                ScreenHeader("Performance Test", "Press Start and wait three minutes", onBack)
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("The test shows lamps and scrolling lists by itself, and reports the results here after three minutes.")
+                    Text("Before you start, unplug the charger and turn off battery saver. Do not touch the screen until it is done.")
+                    Button(onClick = { step = 0 }, Modifier.fillMaxWidth()) { Text(if (report.isEmpty()) "Start" else "Start again") }
+                    if (report.isNotEmpty()) {
+                        Text("More frames per second are better. Fewer milliseconds and milliamperes are better.")
+                        Text(report, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                    }
+                }
             }
         }
     }

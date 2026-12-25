@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -43,44 +42,42 @@ fun FloatingMenuScreen(onBack: () -> Unit) {
     val notes = remember { mutableStateListOf(Kinds[1], Kinds[0], Kinds[3]) }
     val turn by animateFloatAsState(if (isOpen) 135f else 0f, label = "menu icon")
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.navigationBarsPadding()) {
-                ScreenHeader("Floating Menu", "Tap the button, then add a note", onBack)
-                Box(Modifier.weight(1f)) {
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp)) {
-                        itemsIndexed(notes) { index, note ->
-                            Row(
-                                modifier = Modifier.padding(vertical = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(note.emoji, fontSize = 26.sp)
-                                Text("${note.name} ${notes.size - index}", style = MaterialTheme.typography.titleMedium)
-                            }
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.navigationBarsPadding()) {
+            ScreenHeader("Floating Menu", "Tap the + button, then pick what to add", onBack)
+            Box(Modifier.weight(1f)) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp)) {
+                    itemsIndexed(notes) { index, note ->
+                        Row(
+                            modifier = Modifier.padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(note.emoji, fontSize = 26.sp)
+                            Text("${note.name} ${notes.size - index}", style = MaterialTheme.typography.titleMedium)
                         }
                     }
-                    LavaFloatingMenu(
-                        isExpanded = isOpen,
-                        onExpandedChange = { isOpen = it },
-                        itemCount = Kinds.size,
-                        onItemClick = { notes.add(0, Kinds[it]) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                        item = { index, _ ->
-                            Text(
-                                text = Kinds[index].emoji,
-                                fontSize = 20.sp,
-                                modifier = Modifier.semantics { contentDescription = "Add ${Kinds[index].name}" }
-                            )
-                        }
-                    ) { color ->
+                }
+                LavaFloatingMenu(
+                    isExpanded = isOpen,
+                    onExpandedChange = { isOpen = it },
+                    itemCount = Kinds.size,
+                    onItemClick = { notes.add(0, Kinds[it]) },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    item = { index, _ ->
                         Text(
-                            text = "+",
-                            color = color,
-                            fontSize = 34.sp,
-                            modifier = Modifier.rotate(turn).semantics { contentDescription = "Add a note" }
+                            text = Kinds[index].emoji,
+                            fontSize = 20.sp,
+                            modifier = Modifier.semantics { contentDescription = "Add ${Kinds[index].name}" }
                         )
                     }
+                ) { color ->
+                    Text(
+                        text = "+",
+                        color = color,
+                        fontSize = 34.sp,
+                        modifier = Modifier.rotate(turn).semantics { contentDescription = "Add a note" }
+                    )
                 }
             }
         }

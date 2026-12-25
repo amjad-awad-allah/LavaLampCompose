@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -56,48 +55,46 @@ fun IncomingCallScreen(onBack: () -> Unit) {
         }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(Modifier.fillMaxSize(), color = Color(0xFF100C1C)) {
-            Column(Modifier.navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-                ScreenHeader("Incoming Call", "Drag one liquid into the other", onBack)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Avatar()
-                    Spacer(Modifier.height(20.dp))
-                    Text("Lina", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        text = when (choice) {
-                            null -> "is calling you"
-                            LavaSplitSide.START -> "Connected"
-                            LavaSplitSide.END -> "Call declined"
-                        },
-                        color = Color.White.copy(0.7f)
-                    )
-                    // Always there, so that nothing moves when the call is over
-                    TextButton(onClick = { choice = null }, enabled = choice != null) { Text("Ring again") }
-                }
-                LavaSplitChoice(
-                    choice = choice,
-                    onChoose = { choice = it },
-                    modifier = Modifier.padding(16.dp).fillMaxWidth().height(320.dp).clip(RoundedCornerShape(36.dp)),
-                    start = { color ->
-                        CallIcon(color)
-                        Text(
-                            text = if (choice == null) "Answer" else "%d:%02d".format(seconds / 60, seconds % 60),
-                            color = color,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF100C1C)) {
+        Column(Modifier.navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            ScreenHeader("Incoming Call", "Pull green into red to answer, or red into green to decline", onBack)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Avatar()
+                Spacer(Modifier.height(20.dp))
+                Text("Lina", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = when (choice) {
+                        null -> "is calling you"
+                        LavaSplitSide.START -> "Connected"
+                        LavaSplitSide.END -> "Call declined"
                     },
-                    end = { color ->
-                        CallIcon(color, Modifier.rotate(135f))
-                        Text(if (choice == null) "Decline" else "Declined", color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
+                    color = Color.White.copy(0.7f)
                 )
+                // Always there, so that nothing moves when the call is over
+                TextButton(onClick = { choice = null }, modifier = Modifier.alpha(if (choice == null) 0f else 1f), enabled = choice != null) { Text("Ring again") }
             }
+            LavaSplitChoice(
+                choice = choice,
+                onChoose = { choice = it },
+                modifier = Modifier.padding(16.dp).fillMaxWidth().height(320.dp).clip(RoundedCornerShape(36.dp)),
+                start = { color ->
+                    CallIcon(color)
+                    Text(
+                        text = if (choice == null) "Answer" else "%d:%02d".format(seconds / 60, seconds % 60),
+                        color = color,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                end = { color ->
+                    CallIcon(color, Modifier.rotate(135f))
+                    Text(if (choice == null) "Decline" else "Declined", color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            )
         }
     }
 }

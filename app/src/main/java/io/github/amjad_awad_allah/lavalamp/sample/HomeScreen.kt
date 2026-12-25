@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,31 +44,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private class Demo(val screen: Screen, val emoji: String, val title: String, val description: String, val accent: Color)
+/** [uses] names the composables of the library that the screen is about. */
+private class Demo(val screen: Screen, val emoji: String, val title: String, val description: String, val uses: String? = null)
 
-private val InRealApps = listOf(
-    Demo(Screen.MUSIC, "🎵", "Music Player", "Takes its colors from the cover and moves with the beat", Color(0xFFFF4F8B)),
-    Demo(Screen.LOGIN, "🔐", "Sign In", "Liquid flows around the form, and the button loads", Color(0xFF00BCD4)),
-    Demo(Screen.INCOMING_CALL, "📞", "Incoming Call", "Two liquids that meet when the call is answered", Color(0xFF00C853)),
-    Demo(Screen.PIN, "🔢", "PIN Lock", "A drop falls with each digit, and a wrong code shakes them", Color(0xFFB388FF))
-)
+private class Section(val title: String, val description: String, val accent: Color, val demos: List<Demo>)
 
-private val Components = listOf(
-    Demo(Screen.COMPONENTS, "🧩", "Ready-Made Components", "Loading indicator, button, card, theme colors, and control from code", Color(0xFF7C4DFF)),
-    Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", Color(0xFF29B6F6)),
-    Demo(Screen.PULL_TO_REFRESH, "💧", "Pull to Refresh", "Pull a drop off the edge of a list to reload it", Color(0xFFFFB300)),
-    Demo(Screen.CONTROLS, "🎛️", "Liquid Controls", "Switch, slider, and navigation bar for the lamps of a home", Color(0xFFFF4F8B)),
-    Demo(Screen.FLOATING_MENU, "➕", "Floating Menu", "A button that splits into a drop for each action", Color(0xFFAD7CF0)),
-    Demo(Screen.PERFORMANCE, "⏱️", "Performance Test", "Measures what each quality level costs on this phone", Color(0xFF26A69A))
-)
-
-private val Features = listOf(
-    Demo(Screen.SANDBOX, "⚙️", "Physics Sandbox", "Tune a lamp and copy its code into your app", Color(0xFF4CAF50)),
-    Demo(Screen.SPLASH, "🎬", "Splash Screen", "A logo that becomes the liquid", Color(0xFF8A2BE2)),
-    Demo(Screen.CUSTOM_OBJECTS, "🔮", "Custom PNG Objects", "Your own images, melting and floating", Color(0xFFE91E63)),
-    Demo(Screen.IMAGE_WARP, "🎨", "Liquid Image Warp", "Smear an image and watch it restore itself", Color(0xFF00FFCC)),
-    Demo(Screen.COLOR_BLEND_DEMO, "🌈", "Color Blending", "Blobs that take on each other's color", Color(0xFFE040FB)),
-    Demo(Screen.CINEMATIC, "🎥", "Cinematic Showcase", "A clean full-screen lamp for screen recordings", Color(0xFFFF3366))
+private val Sections = listOf(
+    Section(
+        "Example screens", "What liquid can look like in a finished app", Color(0xFFFF6FA3),
+        listOf(
+            Demo(Screen.MUSIC, "🎵", "Music Player", "The background moves with the song and has the colors of its cover"),
+            Demo(Screen.LOGIN, "🔐", "Sign In", "Liquid flows around the form while you type"),
+            Demo(Screen.INCOMING_CALL, "📞", "Incoming Call", "Answer or decline by pulling one liquid into the other", "LavaSplitChoice"),
+            Demo(Screen.PIN, "🔢", "PIN Lock", "Each digit is a drop, and a wrong PIN shakes them", "LavaPinField")
+        )
+    ),
+    Section(
+        "Components", "Ready-made parts for your own screens", Color(0xFFB79CFF),
+        listOf(
+            Demo(Screen.COMPONENTS, "🧩", "Button, Card, and Loading", "The basic parts, in colors you choose", "LavaButton, LavaCard, LavaLoadingIndicator"),
+            Demo(Screen.SWITCHES, "🎛️", "Switches and Sliders", "Control the lamps in four rooms", "LavaSwitch, LavaSlider, LavaNavigationBar"),
+            Demo(Screen.FLOATING_MENU, "➕", "Floating Menu", "One button that splits into a drop for each action", "LavaFloatingMenu"),
+            Demo(Screen.PULL_TO_REFRESH, "💧", "Pull to Refresh", "Pull a drop off the edge of a list to reload it", "LavaPullToRefresh"),
+            Demo(Screen.TRANSITION, "🌊", "Screen Transition", "Liquid covers one screen and uncovers the next", "LavaTransition")
+        )
+    ),
+    Section(
+        "Make your own", "Try out the liquid itself", Color(0xFF4DD0C0),
+        listOf(
+            Demo(Screen.LAMP_DESIGNER, "🎨", "Lamp Designer", "Change colors, movement, and light, then copy the code", "LavaLamp"),
+            Demo(Screen.LIQUID_IMAGES, "🖼️", "Liquid Images", "Let your own images float and melt, or bend a picture", "LavaMode.Png, LavaFluidImage"),
+            Demo(Screen.PERFORMANCE, "⏱️", "Performance Test", "Measure how smoothly the liquid runs on this phone")
+        )
+    )
 )
 
 @Composable
@@ -75,7 +85,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF1A0F2E), Color(0xFF08050F)))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E1236), MaterialTheme.colorScheme.background))),
         contentPadding = PaddingValues(
             start = 20.dp,
             end = 20.dp,
@@ -86,23 +96,24 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
     ) {
         item { Title() }
         item { PresetLamp() }
-        section("In a real app", InRealApps, onNavigate)
-        section("Components", Components, onNavigate)
-        section("Features", Features, onNavigate)
+        for (section in Sections) section(section, onNavigate)
     }
 }
 
-private fun LazyListScope.section(title: String, demos: List<Demo>, onNavigate: (Screen) -> Unit) {
+private fun LazyListScope.section(section: Section, onNavigate: (Screen) -> Unit) {
     item {
-        Text(
-            text = title,
-            color = Color.White.copy(0.7f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 20.dp).semantics { heading() }
-        )
+        Column(Modifier.padding(top = 24.dp)) {
+            Text(
+                text = section.title,
+                color = section.accent,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(section.description, color = Color.White.copy(0.7f), fontSize = 13.sp)
+        }
     }
-    items(demos.size) { index -> NavCard(demos[index]) { onNavigate(demos[index].screen) } }
+    items(section.demos) { demo -> NavCard(demo, section.accent) { onNavigate(demo.screen) } }
 }
 
 @Composable
@@ -121,7 +132,7 @@ private fun Title() {
 private fun PresetLamp() {
     var preset by rememberSaveable { mutableStateOf(LampPreset.CLASSIC) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        LavaLamp(preset.settings, Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(28.dp)))
+        LavaLamp(preset.settings, Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(28.dp)))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -135,25 +146,28 @@ private fun PresetLamp() {
 }
 
 @Composable
-private fun NavCard(demo: Demo, onClick: () -> Unit) {
+private fun NavCard(demo: Demo, accent: Color, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1A1A2E)),
-        border = BorderStroke(1.dp, demo.accent.copy(0.3f)),
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        border = BorderStroke(1.dp, accent.copy(0.3f)),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(
-            modifier = Modifier.size(48.dp).clip(CircleShape).background(demo.accent.copy(alpha = 0.2f)),
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(accent.copy(alpha = 0.2f)),
             contentAlignment = Alignment.Center
         ) {
             Text(demo.emoji, fontSize = 22.sp)
         }
         Column(modifier = Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(demo.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(demo.description, color = Color.White.copy(0.65f), fontSize = 12.sp, lineHeight = 16.sp)
+            Text(demo.description, color = Color.White.copy(0.7f), fontSize = 13.sp, lineHeight = 17.sp)
+            if (demo.uses != null) {
+                Text(demo.uses, color = accent, fontSize = 11.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            }
         }
-        Text("›", color = demo.accent, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("›", color = accent, fontSize = 24.sp, fontWeight = FontWeight.Black)
     }
 }
