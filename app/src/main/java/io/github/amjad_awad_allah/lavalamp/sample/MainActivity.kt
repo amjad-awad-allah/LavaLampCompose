@@ -62,7 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-enum class Screen { HOME, SPLASH, LOGIN, CUSTOM_OBJECTS, SANDBOX, OBSTACLE_DEMO, FLUID_IMAGE_DEMO, AUDIO_REACTIVE, LINKEDIN_DEMO, COLOR_BLEND_DEMO }
+enum class Screen { HOME, SPLASH, LOGIN, CUSTOM_OBJECTS, SANDBOX, OBSTACLE_DEMO, FLUID_IMAGE_DEMO, AUDIO_REACTIVE, LINKEDIN_DEMO, COLOR_BLEND_DEMO, COMPONENTS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                         Screen.AUDIO_REACTIVE -> AudioReactiveDemoScreen { currentScreen = Screen.HOME }
                         Screen.LINKEDIN_DEMO  -> LinkedInDemoScreen { currentScreen = Screen.HOME }
                         Screen.COLOR_BLEND_DEMO -> ColorBlendDemoScreen { currentScreen = Screen.HOME }
+                        Screen.COMPONENTS -> ComponentsScreen { currentScreen = Screen.HOME }
                     }
                 }
             }
@@ -256,6 +257,12 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             // Feature cards
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    NavCard(
+                        emoji = "🧩", title = "Ready-Made Components",
+                        desc = "Loading indicator, button, and theme colors",
+                        accent = Color(0xFF7C4DFF)
+                    ) { onNavigate(Screen.COMPONENTS) }
+
                     NavCard(
                         emoji = "🎬", title = "Cinematic Showcase",
                         desc = "Clean minimalist UI designed for screen recording",
