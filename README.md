@@ -41,6 +41,7 @@
 - [Requirements & Compatibility](#requirements--compatibility)
 - [R8 / ProGuard](#r8--proguard)
 - [Visual Demos & Showcase](#visual-demos--showcase)
+- [Upgrading to 3.0](#upgrading-to-30)
 - [Upgrading from 2.6](#upgrading-from-26)
 - [Changelog](#changelog)
 - [License](#license)
@@ -177,36 +178,25 @@ The `LavaLamp` Composable provides fine-grained control over simulation, appeara
 fun LavaLamp(
     modifier: Modifier = Modifier,
     blobCount: Int = 10,
-    blobScale: Float = 1.0f,
-    speed: Float = 1.0f,
-    flowIntensity: Float = 0.5f,
+    blobScale: Float = 1f,
+    speed: Float = 1f,
     interactive: Boolean = true,
     sensorReactive: Boolean = true,
-    noiseOverlay: Boolean = true,
-    lampRotation: Float = 0f,
     gravityMode: LavaGravity = LavaGravity.UP,
     containerMode: LavaContainerMode = LavaContainerMode.AMBIENT_BACKGROUND,
-    glassStyle: LavaGlassStyle = LavaGlassStyle.REALISTIC_3D,
-    viscosity: LavaViscosity = LavaViscosity.STANDARD,
-    pulseSpeed: Float = 0f,
     mode: LavaMode = LavaMode.Vector(LavaLampStyle.CYBERPUNK),
     background: LavaBackground = LavaBackground.StyleBackdrop,
-    physicsConfig: LavaPhysicsConfig = LavaPhysicsConfig(),
-    shaderConfig: LavaShaderConfig = LavaShaderConfig(),
+    colors: LavaLampColors? = null,
+    appearance: LavaAppearance = LavaAppearance(),
+    physics: LavaPhysics = LavaPhysics(),
+    image: LavaFluidImage? = null,
+    audio: LavaAudio? = null,
+    particles: LavaParticles? = null,
+    colorMixing: LavaColorMixing? = null,
     obstacles: List<Rect> = emptyList(),
-    fluidImage: ImageBitmap? = null,
-    imageRestorationStrength: Float = 0.05f,
-    enableTiltDeformation: Boolean = true,
-    audioInfluence: Float = 0f,
-    audioFrequencyBands: List<Float> = emptyList(),
-    enableParticles: Boolean = false,
-    particleCount: Int = 80,
-    enableColorMixing: Boolean = false,
-    colorMixingRate: Float = 0.5f,
+    quality: LavaQuality = LavaQuality.AUTO,
     targetFps: Int = 60,
     reducedMotion: Boolean = false,
-    colors: LavaLampColors? = null,
-    quality: LavaQuality = LavaQuality.AUTO,
     state: LavaLampState = rememberLavaLampState()
 )
 ```
@@ -214,38 +204,29 @@ fun LavaLamp(
 | Parameter | Type | Default | Description & Validation |
 | :--- | :--- | :--- | :--- |
 | `modifier` | `Modifier` | `Modifier` | Standard layout modifier. |
-| `blobCount` | `Int` | `10` | Total number of liquid metaballs to simulate (`> 0`). |
-| `blobScale` | `Float` | `1.0f` | Global scale multiplier for metaballs (`> 0f`). |
-| `speed` | `Float` | `1.0f` | Physics simulation speed multiplier (`>= 0f`). |
-| `flowIntensity` | `Float` | `0.5f` | Liveliness of the flow: scales how fast the simulation evolves, on top of `speed` (`>= 0f`). |
+| `blobCount` | `Int` | `10` | Number of blobs at the start (`> 0`). |
+| `blobScale` | `Float` | `1f` | Scales the size of all blobs, which are 19 to 30 dp in radius and smaller in small containers (`> 0f`). |
+| `speed` | `Float` | `1f` | Scales how fast the liquid moves (`>= 0f`). |
 | `interactive` | `Boolean` | `true` | Enables touch drag, fling, and neck stretching. |
 | `sensorReactive` | `Boolean` | `true` | Enables device accelerometer tilt and shake dynamics. |
-| `noiseOverlay` | `Boolean` | `true` | Subtle matte micro-grain overlay. Only drawn for `GLASS_BOTTLE` with `REALISTIC_3D`. |
-| `lampRotation` | `Float` | `0f` | Rotational tilt offset of the canvas in degrees. |
 | `gravityMode` | `LavaGravity` | `UP` | Direction of fluid flow (`UP`, `DOWN`, or `ZERO_GRAVITY`). |
 | `containerMode` | `LavaContainerMode` | `AMBIENT_BACKGROUND` | Display mode (`AMBIENT_BACKGROUND` or `GLASS_BOTTLE`). |
-| `glassStyle` | `LavaGlassStyle` | `REALISTIC_3D` | Glass rendering style in bottle mode (`REALISTIC_3D` or `FLAT_2D`). |
-| `viscosity` | `LavaViscosity` | `STANDARD` | Visual cohesion of neighboring blobs (`WATER`, `STANDARD`, or `THICK_HONEY`). Needs API 31+; does not change the physics. |
-| `pulseSpeed` | `Float` | `0f` | Breathing speed in radians per simulated second, so it also follows `speed` and `flowIntensity` (`0f` to disable, `>= 0f`). |
 | `mode` | `LavaMode` | `Vector(CYBERPUNK)` | Visual style: preset vector colors, custom colors, or PNG assets. |
-| `background` | `LavaBackground` | `StyleBackdrop` | Backdrop style: style gradient, transparent, or custom bitmaps. |
-| `physicsConfig` | `LavaPhysicsConfig` | `default` | Tuning for damping, soft repulsion, and touch/shake influence. |
-| `shaderConfig` | `LavaShaderConfig` | `default` | Configuration for 3D AGSL refraction and specular lighting. |
-| `obstacles` | `List<Rect>` | `emptyList()` | List of bounding boxes that metaballs deflect around. |
-| `fluidImage` | `ImageBitmap?` | `null` | Source image to slice and liquefy under physics forces. |
-| `imageRestorationStrength` | `Float` | `0.05f` | Spring stiffness restoring sliced image to its rest position (`>= 0f`). |
-| `enableTiltDeformation` | `Boolean` | `true` | Enables accelerometer tilt deformation when in fluid image mode. |
-| `audioInfluence` | `Float` | `0f` | Strength of the response to `audioFrequencyBands`: size and glow up to `1f`, movement speed beyond that. `0f` disables it (`>= 0f`). |
-| `audioFrequencyBands` | `List<Float>` | `emptyList()` | Normalized frequency band amplitudes in `[0..1]` (e.g. Bass, Mids, Highs). |
-| `enableParticles` | `Boolean` | `false` | Enables floating micro-particle dust layer. |
-| `particleCount` | `Int` | `80` | Number of micro-particles to simulate (`>= 0`). |
-| `enableColorMixing` | `Boolean` | `false` | Enables HSV color blending on blob overlap. |
-| `colorMixingRate` | `Float` | `0.5f` | Convergence rate for color blending on overlap. |
-| `targetFps` | `Int` | `60` | Frame rate cap for simulation and rendering (`>= 1`). |
-| `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing, pulse, tilt, and shake splitting. |
+| `background` | `LavaBackground` | `StyleBackdrop` | Backdrop style: style color, transparent, or custom bitmaps. |
 | `colors` | `LavaLampColors?` | `null` | Colors of the liquid and its background, for example from the app theme. Takes precedence over the colors of `mode`; changes fade in. |
+| `appearance` | `LavaAppearance` | `LavaAppearance()` | Glass, viscosity, shader, grain, and rotation. |
+| `physics` | `LavaPhysics` | `LavaPhysics()` | Liveliness of the flow, pulse, and forces. |
+| `image` | `LavaFluidImage?` | `null` | Shows an image that turns liquid. See [Liquid Image Warp](#liquid-image-warp). |
+| `audio` | `LavaAudio?` | `null` | Sound that the liquid reacts to. See [Audio-Reactive Functionality](#audio-reactive-functionality). |
+| `particles` | `LavaParticles?` | `null` | Adds glowing dust. |
+| `colorMixing` | `LavaColorMixing?` | `null` | Lets blobs that touch take on each other's color. |
+| `obstacles` | `List<Rect>` | `emptyList()` | Rectangles in pixels that blobs flow around. |
 | `quality` | `LavaQuality` | `AUTO` | Balance between looks and battery. See [Adaptive Quality](#adaptive-quality-quality). |
+| `targetFps` | `Int` | `60` | Upper limit for the frame rate at any quality (`>= 1`). |
+| `reducedMotion` | `Boolean` | `false` | Dampens motion, disables scale breathing, pulse, tilt, and shake splitting. |
 | `state` | `LavaLampState` | `rememberLavaLampState()` | Controls the lamp from code. See [Control from Code](#control-from-code). |
+
+The parameters of 2.x still work but are deprecated. See the [migration guide](docs/migration-3.0.md).
 
 ---
 
@@ -313,6 +294,35 @@ sealed interface LavaBackground {
 
 ### Configuration Classes
 
+Everything that belongs to one topic is in one class. Options that are off by default are `null` until you pass one:
+
+```kotlin
+LavaLamp(
+    modifier = Modifier.fillMaxSize(),
+    appearance = LavaAppearance(viscosity = LavaViscosity.THICK_HONEY),
+    physics = LavaPhysics(flowIntensity = 0.3f),
+    particles = LavaParticles(count = 60)
+)
+```
+
+| Class | Property | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `LavaAppearance` | `glassStyle` | `REALISTIC_3D` | Glass of the bottle: `REALISTIC_3D` or `FLAT_2D`. |
+| | `viscosity` | `STANDARD` | From how far away blobs melt together. Needs API 31+; does not change how they move. |
+| | `shader` | `LavaShaderConfig()` | Refraction and light on the liquid (API 33+). |
+| | `noiseOverlay` | `true` | Fine grain over the glass. Only for `GLASS_BOTTLE` with `REALISTIC_3D`. |
+| | `rotation` | `0f` | Tilt of the whole picture in degrees. |
+| `LavaPhysics` | `flowIntensity` | `0.5f` | Liveliness of the flow: scales how fast the simulation evolves, on top of `speed` (`>= 0f`). |
+| | `pulseSpeed` | `0f` | Rhythmic pulse in radians per simulated second (`0f` to disable, `>= 0f`). |
+| | `forces` | `LavaPhysicsConfig()` | Damping, repulsion, and the influence of touch and shaking. |
+| `LavaFluidImage` | `bitmap` | | The image to show. |
+| | `restorationStrength` | `0.05f` | Stiffness of the springs that pull the slices back (`>= 0f`). |
+| | `tiltDeformation` | `true` | Whether tilting the device moves the slices. |
+| `LavaAudio` | `bands` | | Loudness of the frequency bands in `[0..1]`, for example bass, mids, and highs. |
+| | `influence` | `1f` | Strength of the reaction: size and glow up to `1f`, speed beyond that (`>= 0f`). |
+| `LavaParticles` | `count` | `80` | Number of particles (`>= 0`). |
+| `LavaColorMixing` | `rate` | `0.5f` | How fast the colors approach each other. |
+
 #### `LavaPhysicsConfig`
 ```kotlin
 data class LavaPhysicsConfig(
@@ -353,7 +363,7 @@ When `interactive = true`:
 LavaLamp(
     modifier = Modifier.fillMaxSize(),
     interactive = true,
-    physicsConfig = LavaPhysicsConfig(touchInfluence = 1.2f)
+    physics = LavaPhysics(forces = LavaPhysicsConfig(touchInfluence = 1.2f))
 )
 ```
 
@@ -407,9 +417,7 @@ fun FluidImageDisplay(imageBitmap: ImageBitmap) {
     LavaLamp(
         modifier = Modifier.fillMaxSize(),
         blobCount = 36, // Slices the bitmap into a 6x6 fluid grid
-        fluidImage = imageBitmap,
-        imageRestorationStrength = 0.05f, // Spring stiffness
-        enableTiltDeformation = true
+        image = LavaFluidImage(imageBitmap, restorationStrength = 0.05f) // Spring stiffness
     )
 }
 ```
@@ -516,8 +524,7 @@ The `LavaLamp` Composable accepts numerical audio amplitudes directly, remaining
 ```kotlin
 LavaLamp(
     modifier = Modifier.fillMaxSize(),
-    audioInfluence = 1.0f,
-    audioFrequencyBands = listOf(bassAmplitude, midAmplitude, trebleAmplitude)
+    audio = LavaAudio(bands = listOf(bassAmplitude, midAmplitude, trebleAmplitude))
 )
 ```
 
@@ -542,8 +549,7 @@ DisposableEffect(Unit) {
 
 LavaLamp(
     modifier = Modifier.fillMaxSize(),
-    audioInfluence = 1.0f,
-    audioFrequencyBands = frequencyBands
+    audio = LavaAudio(bands = frequencyBands)
 )
 ```
 
@@ -612,6 +618,12 @@ The recordings were made with an earlier version. Since 2.8, blobs are smaller a
 
 ---
 
+## Upgrading to 3.0
+
+Code written for 2.8 builds with warnings only, and Android Studio can convert it. See the [migration guide](docs/migration-3.0.md).
+
+---
+
 ## Upgrading from 2.6
 
 No code changes are needed, and libraries compiled against 2.6 keep working. These defaults look or behave differently:
@@ -623,6 +635,11 @@ No code changes are needed, and libraries compiled against 2.6 keep working. The
 ---
 
 ## Changelog
+
+### [v3.0.0] - Unreleased
+- **Grouped parameters**: `LavaLamp` takes `appearance`, `physics`, `image`, `audio`, `particles`, and `colorMixing` instead of 16 separate parameters. The parameters of 2.x are deprecated and will be removed in 4.0.
+- **Same look on every screen**: Blob sizes, speeds, and melting follow the screen density. Before, they were fixed in pixels, so blobs looked larger on screens with a low density and smaller on those with a high one.
+- **Smaller public API**: `LavaBlob` and `LavaParticle` are internal now. Nothing accepted or returned them.
 
 ### [v2.8.0] - Unreleased
 

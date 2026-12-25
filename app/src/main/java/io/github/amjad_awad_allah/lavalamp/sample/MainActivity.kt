@@ -37,6 +37,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import io.github.amjad_awad_allah.lavalamp.LavaAppearance
+import io.github.amjad_awad_allah.lavalamp.LavaAudio
+import io.github.amjad_awad_allah.lavalamp.LavaColorMixing
+import io.github.amjad_awad_allah.lavalamp.LavaFluidImage
+import io.github.amjad_awad_allah.lavalamp.LavaParticles
+import io.github.amjad_awad_allah.lavalamp.LavaPhysics
 import io.github.amjad_awad_allah.lavalamp.LavaLamp
 import io.github.amjad_awad_allah.lavalamp.LavaLampStyle
 import io.github.amjad_awad_allah.lavalamp.LavaShaderConfig
@@ -103,11 +109,10 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
             modifier = Modifier.fillMaxSize().blur(32.dp),
             blobCount = 5,
             speed = 0.35f,
-            flowIntensity = 0.15f,
+            physics = LavaPhysics(flowIntensity = 0.15f, forces = LavaPhysicsConfig(touchInfluence = 0f)),
             containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
             interactive = false,
-            mode = LavaMode.Vector(LavaLampStyle.CYBERPUNK),
-            physicsConfig = LavaPhysicsConfig(touchInfluence = 0f)
+            mode = LavaMode.Vector(LavaLampStyle.CYBERPUNK)
         )
 
         // Dark gradient overlay to improve text readability
@@ -189,7 +194,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         blobCount = 6,
                         speed = 0.5f,
-                        viscosity = LavaViscosity.THICK_HONEY,
+                        appearance = LavaAppearance(viscosity = LavaViscosity.THICK_HONEY),
                         mode = LavaMode.Vector(LavaLampStyle.CLASSIC_70S),
                         containerMode = LavaContainerMode.AMBIENT_BACKGROUND
                     )
@@ -204,7 +209,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                         blobCount = 15,
                         blobScale = 0.6f,
                         speed = 1.5f,
-                        viscosity = LavaViscosity.WATER,
+                        appearance = LavaAppearance(viscosity = LavaViscosity.WATER),
                         mode = LavaMode.Vector(LavaLampStyle.DEEP_OCEAN),
                         containerMode = LavaContainerMode.AMBIENT_BACKGROUND
                     )
@@ -217,7 +222,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                     LavaLamp(
                         modifier = Modifier.fillMaxSize(),
                         blobCount = 6,
-                        pulseSpeed = 2f,
+                        physics = LavaPhysics(pulseSpeed = 2f),
                         mode = LavaMode.Vector(LavaLampStyle.COTTON_CANDY),
                         containerMode = LavaContainerMode.AMBIENT_BACKGROUND
                     )
@@ -259,7 +264,7 @@ fun HomeScreen(onNavigate: (Screen) -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                         blobCount = 6,
                         speed = 0.6f,
-                        glassStyle = LavaGlassStyle.FLAT_2D,
+                        appearance = LavaAppearance(glassStyle = LavaGlassStyle.FLAT_2D),
                         containerMode = LavaContainerMode.GLASS_BOTTLE,
                         mode = LavaMode.Vector(LavaLampStyle.CYBERPUNK)
                     )
@@ -412,17 +417,19 @@ fun SplashDemoScreen(onBack: () -> Unit) {
         if (splashImages.isNotEmpty()) {
             LavaLamp(
                 modifier = Modifier.fillMaxSize(),
-                blobCount = 3,        // Few large blobs so image is clearly visible
+                blobCount = 3, // Few large blobs so image is clearly visible
                 blobScale = 2.0f,
                 speed = 0.7f,
-                flowIntensity = 0.5f,
+                physics = LavaPhysics(
+                    flowIntensity = 0.5f,
+                    forces = LavaPhysicsConfig(
+                        softRepulsion = 80f,
+                        touchInfluence = 1.5f,
+                        shakeInfluence = 1.5f
+                    )
+                ),
                 containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
-                mode = LavaMode.Png(splashImages),
-                physicsConfig = LavaPhysicsConfig(
-                    softRepulsion = 80f,
-                    touchInfluence = 1.5f,
-                    shakeInfluence = 1.5f
-                )
+                mode = LavaMode.Png(splashImages)
             )
         }
 
@@ -467,11 +474,13 @@ fun LoginDemoScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             blobCount = 6,
             speed = 0.18f,
-            flowIntensity = 0.08f,
+            physics = LavaPhysics(
+                flowIntensity = 0.08f,
+                forces = LavaPhysicsConfig(touchInfluence = 0f, shakeInfluence = 0f)
+            ),
             containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
             mode = LavaMode.Vector(LavaLampStyle.AURORA_FOREST),
-            interactive = false,
-            physicsConfig = LavaPhysicsConfig(touchInfluence = 0f, shakeInfluence = 0f)
+            interactive = false
         )
 
         // Frosted dark overlay
@@ -570,14 +579,16 @@ fun CustomObjectsScreen(onBack: () -> Unit) {
                 blobCount = 1,
                 blobScale = 4f,
                 speed = 0.2f,
-                flowIntensity = 0.55f,
+                physics = LavaPhysics(
+                    flowIntensity = 0.55f,
+                    forces = LavaPhysicsConfig(
+                        softRepulsion = 140f,
+                        touchInfluence = 2.0f,
+                        shakeInfluence = 2.0f
+                    )
+                ),
                 containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
-                mode = LavaMode.Png(customImages),
-                physicsConfig = LavaPhysicsConfig(
-                    softRepulsion = 140f,
-                    touchInfluence = 2.0f,
-                    shakeInfluence = 2.0f
-                )
+                mode = LavaMode.Png(customImages)
             )
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -655,29 +666,33 @@ fun SandboxScreen(onBack: () -> Unit) {
             blobCount = blobCount,
             blobScale = blobScale,
             speed = 1.0f,
-            flowIntensity = flowIntensity,
+            physics = LavaPhysics(
+                flowIntensity = flowIntensity,
+                pulseSpeed = pulseSpeed,
+                forces = LavaPhysicsConfig(
+                    touchInfluence = touchInfluence,
+                    shakeInfluence = shakeInfluence
+                )
+            ),
             interactive = isInteractive,
             sensorReactive = isSensorReactive,
-            noiseOverlay = hasNoiseOverlay,
-            lampRotation = lampRotation,
+            appearance = LavaAppearance(
+                noiseOverlay = hasNoiseOverlay,
+                rotation = lampRotation,
+                glassStyle = glassStyle,
+                viscosity = viscosity,
+                shader = LavaShaderConfig(
+                    enabled = isShaderEnabled,
+                    refractionStrength = refractionStrength,
+                    specularIntensity = specularIntensity,
+                    specularPower = specularPower,
+                    lightDirectionX = lightDirectionX,
+                    lightDirectionY = lightDirectionY
+                )
+            ),
             gravityMode = gravityMode,
             containerMode = LavaContainerMode.GLASS_BOTTLE,
-            glassStyle = glassStyle,
-            viscosity = viscosity,
-            pulseSpeed = pulseSpeed,
-            mode = LavaMode.Vector(selectedStyle),
-            physicsConfig = LavaPhysicsConfig(
-                touchInfluence = touchInfluence,
-                shakeInfluence = shakeInfluence
-            ),
-            shaderConfig = LavaShaderConfig(
-                enabled = isShaderEnabled,
-                refractionStrength = refractionStrength,
-                specularIntensity = specularIntensity,
-                specularPower = specularPower,
-                lightDirectionX = lightDirectionX,
-                lightDirectionY = lightDirectionY
-            )
+            mode = LavaMode.Vector(selectedStyle)
         )
 
         ShowcaseHeader(
@@ -871,7 +886,7 @@ fun ObstacleDemoScreen(onBack: () -> Unit) {
             blobCount = 8,
             blobScale = 1.1f,
             speed = 0.8f,
-            flowIntensity = 0.4f,
+            physics = LavaPhysics(flowIntensity = 0.4f),
             containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
             mode = LavaMode.Vector(LavaLampStyle.VOLCANIC),
             interactive = true,
@@ -986,14 +1001,16 @@ fun FluidImageDemoScreen(onBack: () -> Unit) {
                 blobCount = blobCount,
                 blobScale = 1.2f,
                 speed = 1.0f,
-                flowIntensity = 0.5f,
+                physics = LavaPhysics(flowIntensity = 0.5f),
                 interactive = true,
                 sensorReactive = enableTiltDeformation,
                 containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
-                fluidImage = activeImage,
-                imageRestorationStrength = imageRestorationStrength,
-                enableTiltDeformation = enableTiltDeformation,
-                viscosity = LavaViscosity.STANDARD
+                image = LavaFluidImage(
+                    bitmap = activeImage,
+                    restorationStrength = imageRestorationStrength,
+                    tiltDeformation = enableTiltDeformation
+                ),
+                appearance = LavaAppearance(viscosity = LavaViscosity.STANDARD)
             )
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1265,13 +1282,11 @@ fun AudioReactiveDemoScreen(onBack: () -> Unit) {
                 blobCount = 8,
                 blobScale = 1.1f + bassState * 0.35f, // Grow blobs physically on deep bass hits
                 speed = 0.8f,
-                flowIntensity = 0.45f,
+                physics = LavaPhysics(flowIntensity = 0.45f),
                 containerMode = LavaContainerMode.GLASS_BOTTLE,
                 mode = LavaMode.Vector(selectedStyle),
-                enableParticles = enableParticles,
-                particleCount = particleCount.toInt(),
-                audioInfluence = audioInfluence,
-                audioFrequencyBands = listOf(bassState, midsState, highsState),
+                particles = if (enableParticles) LavaParticles(count = particleCount.toInt()) else null,
+                audio = LavaAudio(influence = audioInfluence, bands = listOf(bassState, midsState, highsState)),
                 interactive = true
             )
         }
@@ -1575,25 +1590,27 @@ fun LinkedInDemoScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
             blobCount = if (viscosityMode == LavaViscosity.WATER) 14 else 6,
             speed = if (zeroGravity) 0.15f else (if (viscosityMode == LavaViscosity.WATER) 1.5f else 0.8f),
-            viscosity = viscosityMode,
+            appearance = LavaAppearance(
+                viscosity = viscosityMode,
+                glassStyle = LavaGlassStyle.REALISTIC_3D,
+                shader = LavaShaderConfig(
+                    enabled = true,
+                    refractionStrength = 15f,
+                    specularIntensity = 1.0f,
+                    specularPower = 35f
+                )
+            ),
             gravityMode = actualGravity,
             mode = LavaMode.Vector(currentStyle),
-            enableParticles = neonDust,
-            particleCount = 90,
-            audioInfluence = if (audioReact) 1.2f else 0f,
-            audioFrequencyBands = demoBeat,
+            particles = if (neonDust) LavaParticles(count = 90) else null,
+            audio = LavaAudio(influence = if (audioReact) 1.2f else 0f, bands = demoBeat),
             containerMode = if (isGlassBottle) LavaContainerMode.GLASS_BOTTLE else LavaContainerMode.AMBIENT_BACKGROUND,
-            glassStyle = LavaGlassStyle.REALISTIC_3D,
-            physicsConfig = LavaPhysicsConfig(
-                touchInfluence = 2.0f,
-                shakeInfluence = 1.5f,
-                softRepulsion = 120f
-            ),
-            shaderConfig = LavaShaderConfig(
-                enabled = true,
-                refractionStrength = 15f,
-                specularIntensity = 1.0f,
-                specularPower = 35f
+            physics = LavaPhysics(
+                forces = LavaPhysicsConfig(
+                    touchInfluence = 2.0f,
+                    shakeInfluence = 1.5f,
+                    softRepulsion = 120f
+                )
             )
         )
         
@@ -1659,15 +1676,17 @@ fun ColorBlendDemoScreen(onBack: () -> Unit) {
             blobCount = 6,
             blobScale = 1.3f,
             speed = 1.0f,
-            flowIntensity = 0.6f,
+            physics = LavaPhysics(
+                flowIntensity = 0.6f,
+                forces = LavaPhysicsConfig(
+                    touchInfluence = 2.5f,
+                    shakeInfluence = 2.0f
+                )
+            ),
             containerMode = LavaContainerMode.AMBIENT_BACKGROUND,
             interactive = true,
-            enableColorMixing = true,
-            mode = LavaMode.Vector(LavaLampStyle.CYBERPUNK),
-            physicsConfig = LavaPhysicsConfig(
-                touchInfluence = 2.5f,
-                shakeInfluence = 2.0f
-            )
+            colorMixing = LavaColorMixing(),
+            mode = LavaMode.Vector(LavaLampStyle.CYBERPUNK)
         )
 
         ShowcaseHeader(

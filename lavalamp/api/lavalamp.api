@@ -1,3 +1,40 @@
+public final class io/github/amjad_awad_allah/lavalamp/LavaAppearance {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;ZF)V
+	public synthetic fun <init> (Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;ZFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;
+	public final fun component2 ()Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;
+	public final fun component3 ()Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;
+	public final fun component4 ()Z
+	public final fun component5 ()F
+	public final fun copy (Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;ZF)Lio/github/amjad_awad_allah/lavalamp/LavaAppearance;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaAppearance;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;ZFILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaAppearance;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getGlassStyle ()Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;
+	public final fun getNoiseOverlay ()Z
+	public final fun getRotation ()F
+	public final fun getShader ()Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;
+	public final fun getViscosity ()Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaAudio {
+	public static final field $stable I
+	public fun <init> (Ljava/util/List;F)V
+	public synthetic fun <init> (Ljava/util/List;FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()F
+	public final fun copy (Ljava/util/List;F)Lio/github/amjad_awad_allah/lavalamp/LavaAudio;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaAudio;Ljava/util/List;FILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaAudio;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBands ()Ljava/util/List;
+	public final fun getInfluence ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaAudioProcessor {
 	public static final field $stable I
 	public fun <init> (Landroid/content/Context;)V
@@ -38,52 +75,6 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaBackground$StyleBackd
 public final class io/github/amjad_awad_allah/lavalamp/LavaBackground$Transparent : io/github/amjad_awad_allah/lavalamp/LavaBackground {
 	public static final field $stable I
 	public static final field INSTANCE Lio/github/amjad_awad_allah/lavalamp/LavaBackground$Transparent;
-}
-
-public final class io/github/amjad_awad_allah/lavalamp/LavaBlob {
-	public static final field $stable I
-	public synthetic fun <init> (JFFFFFFFFIIIZFFFFFFFLandroidx/compose/ui/graphics/Brush;Landroidx/compose/ui/graphics/Color;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JFFFFFFFFIIIZFFFFFFFLandroidx/compose/ui/graphics/Brush;Landroidx/compose/ui/graphics/Color;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getBaseRadius ()F
-	public final fun getCachedBrush ()Landroidx/compose/ui/graphics/Brush;
-	public final fun getCachedBrushColor-QN2ZGVo ()Landroidx/compose/ui/graphics/Color;
-	public final fun getColor-0d7_KjU ()J
-	public final fun getConnectedBlobId ()I
-	public final fun getId ()I
-	public final fun getImageIndex ()I
-	public final fun getOriginalX ()F
-	public final fun getOriginalY ()F
-	public final fun getPhaseX ()F
-	public final fun getScalePhase ()F
-	public final fun getScaleSpeed ()F
-	public final fun getSnapRecoilTime ()F
-	public final fun getSrcH ()F
-	public final fun getSrcW ()F
-	public final fun getSrcX ()F
-	public final fun getSrcY ()F
-	public final fun getVx ()F
-	public final fun getVy ()F
-	public final fun getX ()F
-	public final fun getY ()F
-	public final fun isAttachedToFinger ()Z
-	public final fun setAttachedToFinger (Z)V
-	public final fun setBaseRadius (F)V
-	public final fun setCachedBrush (Landroidx/compose/ui/graphics/Brush;)V
-	public final fun setCachedBrushColor-Y2TPw74 (Landroidx/compose/ui/graphics/Color;)V
-	public final fun setColor-8_81llA (J)V
-	public final fun setConnectedBlobId (I)V
-	public final fun setImageIndex (I)V
-	public final fun setOriginalX (F)V
-	public final fun setOriginalY (F)V
-	public final fun setSnapRecoilTime (F)V
-	public final fun setSrcH (F)V
-	public final fun setSrcW (F)V
-	public final fun setSrcX (F)V
-	public final fun setSrcY (F)V
-	public final fun setVx (F)V
-	public final fun setVy (F)V
-	public final fun setX (F)V
-	public final fun setY (F)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaButtonColors {
@@ -132,12 +123,43 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaCardKt {
 	public static final fun LavaCard (Landroidx/compose/ui/Modifier;Landroidx/compose/ui/graphics/Shape;Lio/github/amjad_awad_allah/lavalamp/LavaCardColors;Landroidx/compose/foundation/layout/PaddingValues;Lio/github/amjad_awad_allah/lavalamp/LavaQuality;ZLkotlin/jvm/functions/Function4;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class io/github/amjad_awad_allah/lavalamp/LavaColorMixing {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (F)V
+	public synthetic fun <init> (FILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun copy (F)Lio/github/amjad_awad_allah/lavalamp/LavaColorMixing;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaColorMixing;FILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaColorMixing;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRate ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class io/github/amjad_awad_allah/lavalamp/LavaContainerMode : java/lang/Enum {
 	public static final field AMBIENT_BACKGROUND Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 	public static final field GLASS_BOTTLE Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
 	public static fun values ()[Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaFluidImage {
+	public static final field $stable I
+	public fun <init> (Landroidx/compose/ui/graphics/ImageBitmap;FZ)V
+	public synthetic fun <init> (Landroidx/compose/ui/graphics/ImageBitmap;FZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Landroidx/compose/ui/graphics/ImageBitmap;
+	public final fun component2 ()F
+	public final fun component3 ()Z
+	public final fun copy (Landroidx/compose/ui/graphics/ImageBitmap;FZ)Lio/github/amjad_awad_allah/lavalamp/LavaFluidImage;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaFluidImage;Landroidx/compose/ui/graphics/ImageBitmap;FZILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaFluidImage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitmap ()Landroidx/compose/ui/graphics/ImageBitmap;
+	public final fun getRestorationStrength ()F
+	public final fun getTiltDeformation ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaGlassStyle : java/lang/Enum {
@@ -176,6 +198,7 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaLampKt {
 	public static final synthetic fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLandroidx/compose/runtime/Composer;IIII)V
 	public static final synthetic fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLio/github/amjad_awad_allah/lavalamp/LavaLampColors;Landroidx/compose/runtime/Composer;IIIII)V
 	public static final fun LavaLamp (Landroidx/compose/ui/Modifier;IFFFZZZFLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaGlassStyle;Lio/github/amjad_awad_allah/lavalamp/LavaViscosity;FLio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;Lio/github/amjad_awad_allah/lavalamp/LavaShaderConfig;Ljava/util/List;Landroidx/compose/ui/graphics/ImageBitmap;FZFLjava/util/List;ZIZFIZLio/github/amjad_awad_allah/lavalamp/LavaLampColors;Lio/github/amjad_awad_allah/lavalamp/LavaQuality;Lio/github/amjad_awad_allah/lavalamp/LavaLampState;Landroidx/compose/runtime/Composer;IIIIII)V
+	public static final fun LavaLamp (Landroidx/compose/ui/Modifier;IFFZZLio/github/amjad_awad_allah/lavalamp/LavaGravity;Lio/github/amjad_awad_allah/lavalamp/LavaContainerMode;Lio/github/amjad_awad_allah/lavalamp/LavaMode;Lio/github/amjad_awad_allah/lavalamp/LavaBackground;Lio/github/amjad_awad_allah/lavalamp/LavaLampColors;Lio/github/amjad_awad_allah/lavalamp/LavaAppearance;Lio/github/amjad_awad_allah/lavalamp/LavaPhysics;Lio/github/amjad_awad_allah/lavalamp/LavaFluidImage;Lio/github/amjad_awad_allah/lavalamp/LavaAudio;Lio/github/amjad_awad_allah/lavalamp/LavaParticles;Lio/github/amjad_awad_allah/lavalamp/LavaColorMixing;Ljava/util/List;Lio/github/amjad_awad_allah/lavalamp/LavaQuality;IZLio/github/amjad_awad_allah/lavalamp/LavaLampState;Landroidx/compose/runtime/Composer;IIII)V
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaLampState {
@@ -260,21 +283,36 @@ public final class io/github/amjad_awad_allah/lavalamp/LavaMode$Vector : io/gith
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/amjad_awad_allah/lavalamp/LavaParticle {
+public final class io/github/amjad_awad_allah/lavalamp/LavaParticles {
 	public static final field $stable I
-	public fun <init> (FFFFFFF)V
-	public synthetic fun <init> (FFFFFFFILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getAlpha ()F
-	public final fun getRadius ()F
-	public final fun getSpeedPhase ()F
-	public final fun getVx ()F
-	public final fun getVy ()F
-	public final fun getX ()F
-	public final fun getY ()F
-	public final fun setVx (F)V
-	public final fun setVy (F)V
-	public final fun setX (F)V
-	public final fun setY (F)V
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun copy (I)Lio/github/amjad_awad_allah/lavalamp/LavaParticles;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaParticles;IILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaParticles;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/amjad_awad_allah/lavalamp/LavaPhysics {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (FFLio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;)V
+	public synthetic fun <init> (FFLio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()F
+	public final fun component2 ()F
+	public final fun component3 ()Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;
+	public final fun copy (FFLio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;)Lio/github/amjad_awad_allah/lavalamp/LavaPhysics;
+	public static synthetic fun copy$default (Lio/github/amjad_awad_allah/lavalamp/LavaPhysics;FFLio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;ILjava/lang/Object;)Lio/github/amjad_awad_allah/lavalamp/LavaPhysics;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFlowIntensity ()F
+	public final fun getForces ()Lio/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig;
+	public final fun getPulseSpeed ()F
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/amjad_awad_allah/lavalamp/LavaPhysicsConfig {

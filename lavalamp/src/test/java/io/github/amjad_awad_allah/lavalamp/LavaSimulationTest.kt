@@ -1,7 +1,9 @@
 package io.github.amjad_awad_allah.lavalamp
 
 import android.view.Surface
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,7 +17,7 @@ class LavaSimulationTest {
 
     private fun simulation(config: LavaSimulationConfig = LavaSimulationConfig(), blobs: Int = 4) =
         LavaSimulation(config).apply {
-            resize(1080, 2160)
+            chamber = LavaChamber(1080f, 2160f)
             populateBlobs(blobs, listOf(Color.Red, Color.Blue))
         }
 
@@ -28,7 +30,7 @@ class LavaSimulationTest {
         simulation.step(frame)
         assertTrue(simulation.blobs.all { it.x == -1f && it.y == -1f })
 
-        simulation.resize(1080, 2160)
+        simulation.chamber = LavaChamber(1080f, 2160f)
         simulation.step(frame)
         assertTrue(simulation.blobs.none { it.x == -1f })
     }
@@ -108,7 +110,7 @@ class LavaSimulationTest {
 
     @Test
     fun `small containers get smaller blobs`() {
-        val card = simulation().apply { resize(900, 500) }
+        val card = simulation().apply { chamber = LavaChamber(900f, 500f) }
         assertTrue(card.blobScale < simulation().blobScale)
     }
 
@@ -181,10 +183,44 @@ class LavaSimulationTest {
     @Test
     fun `particles fill the lamp and can be removed`() {
         val simulation = simulation()
-        simulation.populateParticles(20, 1080, 2160)
+        simulation.populateParticles(20, LavaChamber(1080f, 2160f))
         assertEquals(20, simulation.particles.size)
         assertTrue(simulation.particles.all { it.x in 0f..1080f && it.y in 0f..2160f })
-        simulation.populateParticles(20, 0, 0)
+        simulation.populateParticles(20, LavaChamber(0f, 0f))
         assertEquals(0, simulation.particles.size)
+    }
+
+    @Test
+    fun `positions from outside are pixels on every screen density`() {
+        for (density in listOf(1f, 2.625f, 3f, 4f)) {
+            val simulation = simulation()
+            // The same 400 x 800 dp on every screen
+            simulation.chamber = LavaChamber.ofPixels((400 * density).toInt(), (800 * density).toInt(), density)
+            assertEquals("density $density", 1200f, simulation.chamber.width, 1f)
+            simulation.populateBlobs(0, listOf(Color.Red))
+            simulation.addBlob(Offset(100f, 200f) * density, null)
+            assertEquals(300f, simulation.blobs.single().x, 0.1f)
+            assertEquals(600f, simulation.blobs.single().y, 0.1f)
+
+            // An obstacle on top of the blob pushes it out
+            val obstacle = Rect(Offset(90f, 100f) * density, Size(300f, 300f) * density)
+            simulation.config = simulation.config.copy(obstacles = listOf(obstacle))
+            repeat(120) { simulation.step(1f / 60f) }
+            assertTrue("density $density", simulation.blobs.single().x < 270f)
+        }
+    }
+
+    @Test
+    fun `a finger is where the user sees it`() {
+        val simulation = simulation()
+        simulation.chamber = LavaChamber.ofPixels(600, 1200, 1.5f)
+        simulation.populateBlobs(0, listOf(Color.Red))
+        simulation.addBlob(Offset(300f, 600f), null)
+        simulation.touch.touchX = 300f
+        simulation.touch.touchY = 600f
+        simulation.touch.isPressed = true
+        repeat(60) { simulation.step(1f / 60f) }
+        val nearest = simulation.blobs.minOf { hypot(it.x - 600f, it.y - 1200f) }
+        assertTrue("$nearest", nearest < 60f)
     }
 }

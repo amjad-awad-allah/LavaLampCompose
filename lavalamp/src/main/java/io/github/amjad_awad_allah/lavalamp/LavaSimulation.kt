@@ -38,6 +38,7 @@ internal data class LavaSimulationConfig(
     val gravityMode: LavaGravity = LavaGravity.UP,
     val containerMode: LavaContainerMode = LavaContainerMode.AMBIENT_BACKGROUND,
     val physics: LavaPhysicsConfig = LavaPhysicsConfig(),
+    /** In pixels. */
     val obstacles: List<Rect> = emptyList(),
     val fluidImage: ImageBitmap? = null,
     val imageRestorationStrength: Float = 0.05f,
@@ -71,8 +72,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     var revision by mutableIntStateOf(0)
         private set
 
+    /** Set to a new one whenever the size or density of the container changes. */
     var chamber = LavaChamber(0f, 0f)
-        private set
 
     private var imageGrid = LavaImageGrid(0)
     private var previousTouch: Offset? = null
@@ -95,12 +96,6 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     private var isRestoringImage = false
     private var scaleOscillation = 0f
 
-    fun resize(width: Int, height: Int) {
-        if (chamber.width != width.toFloat() || chamber.height != height.toFloat()) {
-            chamber = LavaChamber(width.toFloat(), height.toFloat())
-        }
-    }
-
     /** Replaces all blobs. They get a position in the first step that knows the container size. */
     fun populateBlobs(count: Int, colors: List<Color>) {
         initialCount = count
@@ -113,13 +108,15 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     /** Starts over with the number of blobs from the last [populateBlobs] and the current colors. */
     fun restart() = populateBlobs(initialCount, colors)
 
-    /** Adds a blob at the given place, unless there are too many or the blobs are slices of an image. */
+    /** Adds a blob at the given place in pixels, unless there are too many or the blobs are slices of an image. */
     fun addBlob(at: Offset, color: Color?) {
         if (blobs.size >= LavaLampState.MAX_BLOBS || config.fluidImage != null) return
         val index = blobs.size
-        blobs.add(newBlob(index, color ?: colors[index % colors.size]).apply { x = at.x; y = at.y })
+        val place = chamber.toUnits(at)
+        blobs.add(newBlob(index, color ?: colors[index % colors.size]).apply { x = place.x; y = place.y })
     }
 
+    /** Between 19 and 30 dp, before [blobScale]. */
     private fun newBlob(index: Int, color: Color) =
         LavaBlob(color = color, baseRadius = Random.nextFloat() * 32f + 58f, imageIndex = index)
 
@@ -141,11 +138,10 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         revision++
     }
 
-    /** Replaces all micro-particles, scattering them inside a container of the given size. */
-    fun populateParticles(count: Int, width: Int, height: Int) {
+    /** Replaces all micro-particles, scattering them inside [area]. */
+    fun populateParticles(count: Int, area: LavaChamber) {
         particles.clear()
-        if (width <= 0 || height <= 0) return
-        val area = LavaChamber(width.toFloat(), height.toFloat())
+        if (area.width <= 0f || area.height <= 0f) return
         repeat(count) {
             particles.add(
                 LavaParticle(
@@ -214,7 +210,7 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     /** Updates [touchVelocity] and returns the finger position, or null if there is none. */
     private fun readTouch(realDelta: Float): Offset? {
         val currentTouch = if (touch.isPressed && touch.touchX != -1f && touch.touchY != -1f) {
-            Offset(touch.touchX, touch.touchY)
+            chamber.toUnits(Offset(touch.touchX, touch.touchY))
         } else {
             null
         }
@@ -683,8 +679,10 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
         val obstaclePush = 1f - LavaPhysicsMath.scaleDamping(0.85f, stepScale)
         for (oIdx in 0 until obstaclesCount) {
             val rect = config.obstacles[oIdx]
-            val closestX = blob.x.coerceIn(rect.left, rect.right)
-            val closestY = blob.y.coerceIn(rect.top, rect.bottom)
+            val topLeft = chamber.toUnits(rect.topLeft)
+            val bottomRight = chamber.toUnits(rect.bottomRight)
+            val closestX = blob.x.coerceIn(topLeft.x, bottomRight.x)
+            val closestY = blob.y.coerceIn(topLeft.y, bottomRight.y)
             val dx = blob.x - closestX
             val dy = blob.y - closestY
             val dist = hypot(dx, dy)
@@ -707,10 +705,10 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 LavaPhysicsMath.resolveAabbInsideCollisionInPlace(
                     blob = blob,
                     currentRadius = currentRadius,
-                    rectLeft = rect.left,
-                    rectTop = rect.top,
-                    rectRight = rect.right,
-                    rectBottom = rect.bottom
+                    rectLeft = topLeft.x,
+                    rectTop = topLeft.y,
+                    rectRight = bottomRight.x,
+                    rectBottom = bottomRight.y
                 )
             }
         }

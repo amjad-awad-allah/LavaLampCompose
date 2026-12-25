@@ -11,7 +11,7 @@ internal class LavaSensorHolder {
 }
 
 /**
- * Internal holder for non-Compose touch coordinate and interaction inputs.
+ * Internal holder for non-Compose touch coordinate and interaction inputs. Positions are in pixels.
  */
 internal class LavaTouchHolder {
     @Volatile var touchX: Float = -1f

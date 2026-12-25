@@ -25,7 +25,7 @@ internal data class LavaMelt(
     fun scaledBy(factor: Float) = copy(blurRadius = blurRadius * factor, scale = scale * factor)
 
     companion object {
-        /** Typical blob radius of a [LavaLamp] in pixels, which the values below are tuned for. */
+        /** Typical blob radius of a [LavaLamp], which the values below are tuned for. */
         private const val REFERENCE_RADIUS = 82.5f
 
         /** Melts blobs of any size the way [LavaViscosity.STANDARD] melts those of a [LavaLamp]. */

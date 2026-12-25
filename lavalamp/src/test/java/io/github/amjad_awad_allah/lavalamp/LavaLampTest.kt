@@ -7,13 +7,19 @@ import android.os.PowerManager
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +40,7 @@ class LavaLampTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     /** Robolectric cannot compile the shader. */
-    private val noShader = LavaShaderConfig(enabled = false)
+    private val noShader = LavaAppearance(shader = LavaShaderConfig(enabled = false))
 
     private fun pixels(): List<Int> {
         val view = rule.activity.findViewById<View>(android.R.id.content)
@@ -50,7 +56,7 @@ class LavaLampTest {
     @Test
     fun `a paused lamp shows a picture and requests no frames`() {
         val state = LavaLampState(initiallyPaused = true)
-        rule.setContent { LavaLamp(Modifier.size(300.dp), shaderConfig = noShader, state = state) }
+        rule.setContent { LavaLamp(Modifier.size(300.dp), appearance = noShader, state = state) }
         // Would time out if the lamp kept waiting for frames
         rule.waitForIdle()
         assertTrue("blank", pixels().toSet().size > 20)
@@ -60,7 +66,7 @@ class LavaLampTest {
     fun `it stops when paused and goes on from there`() {
         val state = LavaLampState()
         rule.mainClock.autoAdvance = false
-        rule.setContent { LavaLamp(Modifier.size(300.dp), shaderConfig = noShader, state = state) }
+        rule.setContent { LavaLamp(Modifier.size(300.dp), appearance = noShader, state = state) }
         frames(30)
         val moving = pixels()
         frames(10)
@@ -84,7 +90,7 @@ class LavaLampTest {
     @Test
     fun `a paused lamp follows a change of colors`() {
         var colors by mutableStateOf(LavaLampColors(listOf(Color.Red), Color.Black))
-        rule.setContent { LavaLamp(Modifier.size(300.dp), shaderConfig = noShader, colors = colors, state = rememberLavaLampState(initiallyPaused = true)) }
+        rule.setContent { LavaLamp(Modifier.size(300.dp), appearance = noShader, colors = colors, state = rememberLavaLampState(initiallyPaused = true)) }
         rule.waitForIdle()
         colors = LavaLampColors(listOf(Color.Green), Color.White)
         rule.waitForIdle()
@@ -92,6 +98,51 @@ class LavaLampTest {
         assertTrue(visible.none { android.graphics.Color.red(it) > 200 && android.graphics.Color.green(it) < 60 })
         assertTrue(visible.any { android.graphics.Color.green(it) > 200 && android.graphics.Color.red(it) < 60 })
     }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `the parameters of 2x still work, and shared ones choose the new function`() {
+        val paused = LavaLampState(initiallyPaused = true)
+        rule.setContent {
+            Column {
+                LavaLamp(
+                    Modifier.size(100.dp), 6, 1.2f, 0.8f, 0.7f,
+                    pulseSpeed = 1f, shaderConfig = LavaShaderConfig(enabled = false), audioInfluence = 0.5f,
+                    audioFrequencyBands = listOf(0.4f), enableParticles = true, particleCount = 10,
+                    enableColorMixing = true, state = paused
+                )
+                // Would not compile if the two functions were ambiguous
+                LavaLamp(Modifier.size(100.dp), blobCount = 4, quality = LavaQuality.LOW, state = paused)
+            }
+        }
+        rule.waitForIdle()
+        assertTrue("blank", pixels().toSet().size > 20)
+    }
+
+    @Test
+    fun `blobs grow with the screen density`() {
+        fun litPixels(density: Float): Double {
+            val counts = List(6) {
+                val state = LavaLampState(initiallyPaused = true)
+                content = {
+                    CompositionLocalProvider(LocalDensity provides Density(density)) {
+                        key(it, density) {
+                            LavaLamp(Modifier.size((300 / density).dp), 1, quality = LavaQuality.LOW, state = state, colors = LavaLampColors(listOf(Color.Red), Color.Black))
+                        }
+                    }
+                }
+                rule.waitForIdle()
+                pixels().count { android.graphics.Color.red(it) > 100 && android.graphics.Color.green(it) < 60 }.toDouble()
+            }
+            return counts.average()
+        }
+        rule.setContent { content() }
+        // Twice the density means twice the size in pixels, and four times the area
+        val ratio = litPixels(1f) / litPixels(0.5f)
+        assertTrue("$ratio", ratio in 2.2..7.0)
+    }
+
+    private var content by mutableStateOf<@Composable () -> Unit>({})
 
     @Test
     fun `battery saver mode is noticed while the lamp runs`() {

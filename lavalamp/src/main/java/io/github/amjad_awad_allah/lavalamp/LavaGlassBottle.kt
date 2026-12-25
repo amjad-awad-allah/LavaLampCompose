@@ -3,12 +3,9 @@ package io.github.amjad_awad_allah.lavalamp
 import android.graphics.BitmapShader
 import android.graphics.Paint
 import android.graphics.Shader
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -28,7 +25,7 @@ internal fun GlassBottleBackdrop(
     backdropColor: Color,
     backdropImage: ImageBitmap?
 ) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
+    LavaCanvas(chamber) {
         // Draw Ambient Backdrop Shadow Glow behind the whole lamp
         drawRect(
             brush = Brush.radialGradient(
@@ -109,7 +106,7 @@ internal fun GlassBottleChrome(chamber: LavaChamber, glassPath: Path, noisePaint
             close()
         }
     }
-    Canvas(modifier = Modifier.fillMaxSize()) {
+    LavaCanvas(chamber) {
         // A. Draw Curved Glass Reflex Highlights (drawn on top of blurred blobs!)
         clipPath(glassPath) {
             drawRect(

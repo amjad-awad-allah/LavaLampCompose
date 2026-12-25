@@ -9,7 +9,7 @@ import org.junit.Test
 class LavaLampStateTest {
     private val state = LavaLampState()
     private val simulation = LavaSimulation().apply {
-        resize(1080, 2160)
+        chamber = LavaChamber(1080f, 2160f)
         populateBlobs(4, listOf(Color.Red, Color.Blue))
         step(1f / 60f)
     }

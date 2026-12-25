@@ -17,7 +17,7 @@ class LavaColorMixingTest {
     fun `recoloring to the current colors does not hold up mixing`() {
         val colors = listOf(Color.Red, Color.Blue)
         val simulation = LavaSimulation(LavaSimulationConfig(colorMixing = true)).apply {
-            resize(1080, 2160)
+            chamber = LavaChamber(1080f, 2160f)
             populateBlobs(2, colors)
             recolorBlobs(colors)
             step(frame)

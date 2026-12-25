@@ -49,7 +49,7 @@ enum class LavaLampStyle(val colors: List<Color>, val backgroundColor: Color, va
 /**
  * Physics-Based Blob representing a real lava lamp bubble inside the glass chamber.
  */
-class LavaBlob(
+internal class LavaBlob(
     var color: Color, // Mutable color to update styles instantly in place
     var baseRadius: Float,
     var x: Float = -1f,
@@ -78,26 +78,26 @@ class LavaBlob(
     var cachedBrushColor: Color? = null
 ) {
     /** True for the droplet end of a parent/daughter connection. See [LavaTether]. */
-    internal var isDaughter: Boolean = false
+    var isDaughter: Boolean = false
 
     /** Radius to return to once the blob stops representing an image slice, or -1 if it does not. */
-    internal var radiusBeforeImage: Float = -1f
+    var radiusBeforeImage: Float = -1f
 
     /** Share of the full buoyancy that drives this blob, so that they do not all move as one. */
-    internal val lift: Float = Random.nextFloat() * 0.8f + 0.5f
+    val lift: Float = Random.nextFloat() * 0.8f + 0.5f
 
     /** From 1 (follows gravityMode) to -1 (on the way back). Only used in the glass bottle, and changes at its ends. */
-    internal var warmth: Float = Random.nextFloat() * 2f - 1f
+    var warmth: Float = Random.nextFloat() * 2f - 1f
 
     /** Start and end of a running color fade. See [LavaSimulation.recolorBlobs]. */
-    internal var fadeFrom: Color = color
-    internal var fadeTo: Color? = null
+    var fadeFrom: Color = color
+    var fadeTo: Color? = null
 }
 
 /**
  * Represents an ambient micro-particle (dust) drifting inside the lava lamp fluid.
  */
-class LavaParticle(
+internal class LavaParticle(
     var x: Float,
     var y: Float,
     var vx: Float = 0f,
@@ -106,9 +106,6 @@ class LavaParticle(
     val alpha: Float = Random.nextFloat() * 0.4f + 0.15f,
     val speedPhase: Float = Random.nextFloat() * 2f * Math.PI.toFloat()
 )
-
-
-
 
 /**
  * Defines the rendering mode for the lava lamp blobs (programmatic vector gradients vs custom PNG assets).
