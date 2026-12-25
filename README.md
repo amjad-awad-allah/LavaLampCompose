@@ -3,12 +3,14 @@
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.amjad-awad-allah/LavaLampCompose.svg?style=for-the-badge&label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.amjad-awad-allah/LavaLampCompose)
 [![CI](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml/badge.svg)](https://github.com/amjad-awad-allah/LavaLampCompose/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Compose%20BOM-2025.02.00-purple.svg?style=for-the-badge&logo=jetpackcompose)](https://developer.android.com/jetpack/compose/bom)
-[![Release Version](https://img.shields.io/badge/Release-v2.8.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
+[![Release Version](https://img.shields.io/badge/Release-v2.6.0-blue.svg?style=for-the-badge&logo=github)](https://github.com/amjad-awad-allah/LavaLampCompose)
 [![License](https://img.shields.io/badge/License-MIT-orange.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
 
 **LavaLamp** is a viscous fluid physics simulation library designed for **Jetpack Compose**. It provides organic fluid metaballs, 3D AGSL refraction shaders on supported Android versions, dynamic touch interaction, accelerometer tilt reactions, physical obstacle deflection, liquid image warping with spring-mass restoration, audio-reactive modulation, and ambient micro-particles. It also comes with ready-made components: a loading indicator, a button, and a card filled with the same liquid.
 
-> **Current Published Release:** `2.8.0` (Available on Maven Central)
+> **Current Published Release:** `2.6.0` (Available on Maven Central)
+>
+> This page describes the upcoming version. What is new since `2.6.0` is listed in the [Changelog](#changelog) and will be available with the next release.
 
 ---
 
@@ -63,7 +65,7 @@ Add the dependency to your application module's `build.gradle.kts` (Kotlin DSL):
 
 ```kotlin
 dependencies {
-    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.8.0")
+    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.6.0")
 }
 ```
 
@@ -71,7 +73,7 @@ Or in `build.gradle` (Groovy DSL):
 
 ```groovy
 dependencies {
-    implementation 'io.github.amjad-awad-allah:LavaLampCompose:2.8.0'
+    implementation 'io.github.amjad-awad-allah:LavaLampCompose:2.6.0'
 }
 ```
 
