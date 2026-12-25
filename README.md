@@ -19,17 +19,15 @@ A tour in one minute, with sound:
 
 https://github.com/user-attachments/assets/3c672a74-e6a8-4ee6-a729-2f6af13362a5
 
-> The published release is `2.6.0`. This page shows the upcoming version, which adds the ready-made components. See the [changelog](CHANGELOG.md).
-
 ## Installation
 
 ```kotlin
 dependencies {
-    implementation("io.github.amjad-awad-allah:LavaLampCompose:2.6.0")
+    implementation("io.github.amjad-awad-allah:LavaLampCompose:3.3.0")
 }
 ```
 
-It is on Maven Central, so `mavenCentral()` has to be in your repositories. Works from Android 7.0 (API 24), and looks best from Android 13, where the liquid has light and refraction.
+The [changelog](CHANGELOG.md) lists what is new. The library is on Maven Central, so `mavenCentral()` has to be in your repositories. Works from Android 7.0 (API 24), and looks best from Android 13, where the liquid has light and refraction.
 
 ## Quick Start
 
@@ -42,7 +40,7 @@ fun SimpleLavaScreen() {
 }
 ```
 
-That is a full-screen lamp that reacts to touch, tilt, and shaking. In the upcoming version, a component is one line as well:
+That is a full-screen lamp that reacts to touch, tilt, and shaking. A component is one line as well:
 
 ```kotlin
 LavaSwitch(checked = isOn, onCheckedChange = { isOn = it })

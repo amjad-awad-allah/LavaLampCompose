@@ -1,26 +1,26 @@
 # Changelog
 
-## [v3.3.0] - Unreleased
+## [v3.3.0] - 2026-12-26
 - **Logo**: `LavaLogo` gathers its blobs into the shape of a logo or an icon and melts it again.
 
-## [v3.2.0] - Unreleased
+## [v3.2.0] - Released with 3.3.0
 - **Liquid controls**: `LavaSwitch`, `LavaSlider`, and `LavaNavigationBar`.
 - **Split choice**: `LavaSplitChoice` decides between two things, such as answering or declining a call, by pulling a drop of one liquid into the other.
 - **Floating menu**: `LavaFloatingMenu` splits into a drop for each action.
 - **PIN field**: a drop falls into `LavaPinField` with each digit.
 
-## [v3.1.0] - Unreleased
+## [v3.1.0] - Released with 3.3.0
 - **Screen transition**: `LavaTransition` changes from one screen to the next behind a wave of liquid.
 - **Pull to refresh**: `LavaPullToRefresh` stretches a drop from the edge of a list until it comes off.
 
-## [v3.0.0] - Unreleased
+## [v3.0.0] - Released with 3.3.0
 - **Grouped parameters**: `LavaLamp` takes `appearance`, `physics`, `image`, `audio`, `particles`, and `colorMixing` instead of 16 separate parameters. The parameters of 2.x are deprecated and will be removed in 4.0.
 - **Same look on every screen**: Blob sizes, speeds, and melting follow the screen density. Before, they were fixed in pixels, so blobs looked larger on screens with a low density and smaller on those with a high one.
 - **Smaller public API**: `LavaBlob` and `LavaParticle` are internal now. Nothing accepted or returned them.
 - **Liquid image**: `LavaFluidImage` bends the image as one smooth surface instead of moving rectangular slices, which tore it apart. `blobCount` has no effect on it anymore, and a `restorationStrength` of 0 leaves the image the way it was bent.
 - **Shaking**: The parts of a blob that was split by a shake melt together again after a moment, so every shake is visible and not only the first.
 
-## [v2.8.0] - Unreleased
+## [v2.8.0] - Released with 3.3.0
 
 **New**
 - **Loading indicator**: `LavaLoadingIndicator`, with or without a known progress.
