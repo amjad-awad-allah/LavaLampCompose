@@ -104,7 +104,8 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
     /** Fades all blobs from the color they have now to the given ones, within [RECOLOR_SECONDS]. */
     fun recolorBlobs(colors: List<Color>) {
         blobs.forEach { it.fadeTo = null }
-        fadeColors = colors
+        val isUnchanged = blobs.withIndex().all { (index, blob) -> blob.color == colors[index % colors.size] }
+        fadeColors = if (isUnchanged) null else colors
         fadeSeconds = 0f
     }
 
