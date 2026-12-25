@@ -1,5 +1,6 @@
 package io.github.amjad_awad_allah.lavalamp
 
+import android.view.Surface
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
@@ -37,6 +38,43 @@ class LavaSimulationTest {
         val falling = simulation(LavaSimulationConfig(gravityMode = LavaGravity.DOWN)).apply { stepFor(1f) }
         assertTrue(rising.blobs.map { it.vy }.average() < 0)
         assertTrue(falling.blobs.map { it.vy }.average() > 0)
+    }
+
+    /** Average distance the blobs move down, starting from the middle, while [each] sets the input. */
+    private fun fall(seconds: Float, each: LavaSimulation.(Int) -> Unit): Double {
+        val simulation = simulation()
+        simulation.step(frame)
+        simulation.blobs.forEachIndexed { i, blob -> blob.x = 400f + 90f * i; blob.y = 1080f }
+        repeat((seconds / frame).toInt()) {
+            simulation.each(it)
+            simulation.step(frame)
+        }
+        return simulation.blobs.map { it.y }.average() - 1080
+    }
+
+    @Test
+    fun `raising the device makes the liquid flow down until the posture is learned`() {
+        val filter = LavaTiltFilter()
+        var time = 0L
+        fun hold(y: Float, seconds: Float) = repeat((seconds / 0.06f).toInt()) {
+            time += 60_000_000L
+            filter.update(0f, y, Surface.ROTATION_0, time)
+        }
+        fun LavaSimulation.slosh(y: Float, tick: Int) {
+            if (tick % 4 == 0) hold(y, 0.07f)
+            sensors.tiltY = filter.tiltY
+        }
+
+        hold(6f, seconds = 1f)
+        assertTrue(fall(1f) { slosh(6f, it) } < -30)
+        assertTrue(fall(2f) { slosh(9f, it) } > 50)
+        hold(9f, seconds = 25f)
+        assertTrue(fall(1f) { slosh(9f, it) } < -30)
+    }
+
+    @Test
+    fun `liquid follows a finger held below it`() {
+        assertTrue(fall(1f) { touch.isPressed = true; touch.touchX = 540f; touch.touchY = 1500f } > 30)
     }
 
     @Test

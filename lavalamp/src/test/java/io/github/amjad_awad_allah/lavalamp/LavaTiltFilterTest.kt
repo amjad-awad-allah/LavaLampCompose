@@ -32,7 +32,7 @@ class LavaTiltFilterTest {
         filter.hold(0f, 0f, 2f)
         filter.hold(0f, gravity, 0.6f)
         assertTrue("Pitch change should be felt, was ${filter.tiltY}", filter.tiltY > 50f)
-        filter.hold(0f, gravity, 15f)
+        filter.hold(0f, gravity, 25f)
         assertEquals(0f, filter.tiltY, 1f)
     }
 

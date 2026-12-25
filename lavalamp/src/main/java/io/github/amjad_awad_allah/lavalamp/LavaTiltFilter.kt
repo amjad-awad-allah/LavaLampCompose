@@ -66,6 +66,6 @@ internal class LavaTiltFilter {
 
     private companion object {
         const val TILT_GAIN = 18f
-        const val POSTURE_TIME_CONSTANT_SECONDS = 2f
+        const val POSTURE_TIME_CONSTANT_SECONDS = 4f
     }
 }

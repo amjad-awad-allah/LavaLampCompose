@@ -16,11 +16,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/** Half of the +/-110 buoyancy force applied to blobs. */
-private const val MAX_VERTICAL_TILT_FORCE = 55f
+/**
+ * Three times the buoyancy force: tipping the device can turn the flow around, but not fling the liquid. It lasts
+ * until [LavaTiltFilter] has taken on the new posture, after which gravityMode decides again.
+ */
+private const val MAX_VERTICAL_TILT_FORCE = 330f
 
-/** Half of the +/-40 convection force applied to micro-particles. */
-private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 20f
+/** Three times the +/-40 convection force applied to micro-particles. */
+private const val MAX_PARTICLE_VERTICAL_TILT_FORCE = 120f
 
 /** Everything the simulation needs to know from the caller. Replaced as a whole whenever a parameter changes. */
 internal data class LavaSimulationConfig(
@@ -527,12 +530,13 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                 horizontalDrift = 0f
             }
 
-            // B. Viscous Accelerometer Tilt. Vertical slosh is capped below the buoyancy force so that it
-            // can never reverse gravityMode; image slices have no such force and may move freely.
+            // B. Viscous Accelerometer Tilt. Vertical slosh is capped in relation to the buoyancy it
+            // has to overcome; image slices have no such force and may move freely.
             var tiltForceX = sensors.tiltX * 12f
-            var tiltForceY = sensors.tiltY * 4f
-            if (config.fluidImage == null) {
-                tiltForceY = tiltForceY.coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
+            var tiltForceY = if (config.fluidImage != null) {
+                sensors.tiltY * 4f
+            } else {
+                (sensors.tiltY * 8f).coerceIn(-MAX_VERTICAL_TILT_FORCE, MAX_VERTICAL_TILT_FORCE)
             }
             if (config.reducedMotion || (config.fluidImage != null && !config.tiltDeformation)) {
                 tiltForceX = 0f
@@ -557,6 +561,9 @@ internal class LavaSimulation(var config: LavaSimulationConfig = LavaSimulationC
                         val strength = pullFactor * 160f * config.physics.touchInfluence
                         touchForceX = (dx / dist) * strength
                         touchForceY = (dy / dist) * strength
+                        // Buoyancy fades near the finger. It would win against the pull otherwise, and liquid above
+                        // the finger would float away from it.
+                        verticalBuoyancy *= (1f - pullFactor * 4f * config.physics.touchInfluence).coerceIn(0f, 1f)
                     }
 
                     // 2. Strong Swipe Momentum (Fluid flow created by finger drag)

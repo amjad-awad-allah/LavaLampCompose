@@ -324,7 +324,7 @@ LavaLamp(
 ### Device Sensors (Tilt & Shake)
 
 When `sensorReactive = true`:
-- **Tilt**: The accelerometer biases horizontal fluid drift according to device angle. Vertical slosh reacts to changes in pitch relative to how the device is held, and never reverses `gravityMode`.
+- **Tilt**: The accelerometer biases horizontal fluid drift according to device angle. Vertically it follows changes in pitch relative to how the device is held: raising the device lets the liquid flow down, laying it back pushes it up. Once the device is held still for a few seconds, `gravityMode` decides again.
 - **Shake**: Detecting acceleration jerks above `13.5 m/s²` triggers fluid emulsification, splitting larger blobs into smaller droplets and scattering them with opposite velocities.
 
 ```kotlin
@@ -543,6 +543,7 @@ The repository includes a companion showcase application in the `app` module dem
 - **Loading indicator**: New `LavaLoadingIndicator`, with or without a known progress.
 - **Button**: New `LavaButton`, filled with liquid that reacts to the finger, with legible colors from any palette.
 - **Theme colors**: New `colors` parameter and `LavaLampColors`, so the lamp can follow the app theme, including light backgrounds.
+- **Downward flow**: Liquid now also flows down when the device is raised, and follows a finger held below it. Before, `gravityMode = UP` always won.
 - **Smooth color changes**: Switching style or colors now fades over 0.6 seconds instead of jumping.
 - **Internals**: The simulation, drawing, and effects are separate from the `LavaLamp` composable. CI checks the public API for unintended changes.
 
